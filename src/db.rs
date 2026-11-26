@@ -3,7 +3,7 @@ use std::time::Duration;
 use sea_orm::{ConnectOptions, Database, DatabaseConnection, DbErr};
 
 
-async  fn connect_to_db(db_url: &str) -> Result<DatabaseConnection, DbErr>
+pub async fn connect_to_db(db_url: &str) -> Result<DatabaseConnection, DbErr>
 {
     let mut options = ConnectOptions::new(db_url);
     options.max_connections(100)

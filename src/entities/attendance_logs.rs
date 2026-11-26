@@ -12,7 +12,7 @@ pub struct Model
     #[sea_orm(unique_key = "log")]
     pub attendance_id: Uuid,
     #[sea_orm(unique_key = "log")]
-    pub student_id: Uuid,
+    pub student_id: String,
     #[sea_orm(unique_key = "log")]
     pub mode: AttendanceMode,
 

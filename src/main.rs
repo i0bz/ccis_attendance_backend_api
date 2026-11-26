@@ -1,6 +1,6 @@
 use axum::{routing::get, Router};
 mod db;
-mod entitities;
+mod entities;
 
 #[tokio::main]
 async fn main() {
