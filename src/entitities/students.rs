@@ -1,5 +1,4 @@
-use sea_orm::entity::prelude::{async_trait, *};
-use sea_orm::ActiveValue::Set;
+use sea_orm::{Set, entity::prelude::*};
 
 #[sea_orm::model]
 #[derive(Debug, Clone, Eq, PartialEq, DeriveEntityModel)]
@@ -9,6 +8,7 @@ pub struct Model
     #[sea_orm(primary_key)]
     pub id: String,
     pub name: String,
+    pub password_hash: String,
 
     pub class_id: Uuid,
     #[sea_orm(belongs_to, from = "class_id", to = "id", on_delete = "Cascade")]
@@ -30,6 +30,14 @@ impl ActiveModelBehavior for ActiveModel
             }
         }
         
+        if let Set(name) = &self.name 
+        {
+            if name.trim().is_empty()
+            {
+                return Err(DbErr::Custom("Empty string!".into()));
+            }
+        }
+
         if let Set(name) = &self.name 
         {
             if name.trim().is_empty()

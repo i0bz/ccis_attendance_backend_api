@@ -1,6 +1,4 @@
-use sea_orm::entity::prelude::{async_trait, *};
-use sea_orm::ActiveValue::Set;
-
+use sea_orm::{Set, entity::prelude::*};
 
 #[sea_orm::model]
 #[derive(Debug, Clone, PartialEq, Eq ,DeriveEntityModel)]
@@ -18,9 +16,15 @@ pub struct Model
 #[async_trait::async_trait]
 impl ActiveModelBehavior for ActiveModel 
 {
-    async fn before_save<C>(mut self, _: &C , _: bool) -> Result<Self, DbErr> 
+    async fn before_save<C>(mut self, _: &C , insert_flag: bool) -> Result<Self, DbErr> 
     where C: ConnectionTrait
     {
+
+        if insert_flag && self.id.is_not_set()
+        {
+            self.id = Set(Uuid::now_v7());
+        }
+
         if let Set(department) = &self.department 
         {
             if department.trim().is_empty()

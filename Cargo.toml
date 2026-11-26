@@ -7,6 +7,7 @@ edition = "2024"
 axum = "0.8.9"
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["full"] }
-sea-orm = { version = "2.0.0", features = [ "sqlx-postgres", "runtime-tokio-native-tls", "macros", "with-chrono", "with-uuid", "schema-sync", "entity-registry" ] }
+sea-orm = { version = "2.0.0", features = [ "sqlx-postgres", "runtime-tokio-native-tls", "macros", "with-chrono", "with-uuid", "schema-sync", "entity-registry", "with-rust_decimal" ] }
 uuid = { version = "1.29.3", features = ["v7"] }
 chrono = "0.4.45"
+rust_decimal = "1.43.0"
