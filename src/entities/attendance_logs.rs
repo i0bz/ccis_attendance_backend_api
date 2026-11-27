@@ -20,9 +20,9 @@ pub struct Model
     pub sent_at: DateTimeWithTimeZone,
 
 
-    #[sea_orm(belongs_to, from = "attendance_id", to = "id")]
+    #[sea_orm(belongs_to, from = "attendance_id", to = "id", on_delete = "Cascade")]
     pub sheet: BelongsTo<super::attendance_sheets::Entity>,
-    #[sea_orm(belongs_to, from = "student_id", to = "id")]
+    #[sea_orm(belongs_to, from = "student_id", to = "id", on_delete = "Cascade")]
     pub student: BelongsTo<super::students::Entity>
 }
 

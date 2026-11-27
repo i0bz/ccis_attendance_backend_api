@@ -2,6 +2,7 @@ use axum::{Router, extract::State, routing::get};
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, DatabaseConnection};
 mod db;
 mod entities;
+mod dto;
 
 #[tokio::main]
 async fn main() {
