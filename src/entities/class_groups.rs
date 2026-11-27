@@ -8,7 +8,7 @@ pub struct Model
     #[sea_orm(primary_key)]
     pub id: Uuid,
     pub department: String,
-    pub year_level: i8,
+    pub year_level: i16,
     pub section: String
 }
 
