@@ -17,7 +17,10 @@ pub struct Model
     pub no_timeout_flag: bool,
 
     #[sea_orm(belongs_to, from = "event_id", to = "id", on_delete = "Cascade")]
-    pub event: BelongsTo<super::events::Entity>
+    pub event: BelongsTo<super::events::Entity>,
+    
+    #[sea_orm(has_many)]
+    pub logs: HasMany<super::attendance_logs::Entity>
 
 }
 

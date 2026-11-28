@@ -12,7 +12,10 @@ pub struct Model
 
     pub class_id: Uuid,
     #[sea_orm(belongs_to, from = "class_id", to = "id", on_delete = "Cascade")]
-    pub class: BelongsTo<super::class_groups::Entity>
+    pub class: BelongsTo<super::class_groups::Entity>,
+
+    #[sea_orm(has_one)]
+    pub position: HasOne<super::org_positions::Entity>
 }
 
 

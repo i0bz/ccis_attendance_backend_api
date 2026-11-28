@@ -10,6 +10,9 @@ pub struct Model
     pub id: Uuid,
     pub name: String,
     pub penalty_per_hr: Decimal,
+
+    #[sea_orm(has_many)]
+    pub sheets: HasMany<super::attendance_sheets::Entity>
 }
 
 
@@ -34,9 +37,9 @@ impl ActiveModelBehavior for ActiveModel
             }
         }
 
-        if let Set(penalty_per_hr) = &self.penalty_per_hr
+        if let Set(penalty_per_hr) = self.penalty_per_hr
         {
-            if penalty_per_hr < &Decimal::ZERO
+            if penalty_per_hr < Decimal::ZERO
             {
                 return Err(DbErr::Custom("Invalid positive value!".into()));
             }

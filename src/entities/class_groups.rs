@@ -9,7 +9,10 @@ pub struct Model
     pub id: Uuid,
     pub department: String,
     pub year_level: i16,
-    pub section: String
+    pub section: String,
+
+    #[sea_orm(has_many)]
+    pub students: HasMany<super::students::Entity>
 }
 
 

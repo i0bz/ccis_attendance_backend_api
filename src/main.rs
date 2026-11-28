@@ -1,8 +1,10 @@
+use std::str::FromStr;
+
 use axum::{Router, extract::State, routing::get};
-use sea_orm::{ActiveModelTrait, ActiveValue::Set, DatabaseConnection};
+use sea_orm::{ActiveModelTrait, ActiveValue::{Set}, DatabaseConnection};
 mod db;
 mod entities;
-mod dto;
+use rust_decimal::Decimal;
 
 #[tokio::main]
 async fn main() {
@@ -29,11 +31,10 @@ async fn main() {
 async fn get_test(State(state): State<DatabaseConnection>) -> String
 {
 
-    let test = entities::class_groups::ActiveModel
+    let test = entities::organizations::ActiveModel
     {
-        department: Set("Test".into()),
-        year_level: Set(1),
-        section: Set("Test".into()),
+        name: Set("Honor Society".into()),
+        penalty_multiplier: Set(Decimal::from_str("2.0".into()).expect("Invalid decimal")),
         ..Default::default()
     };
 
