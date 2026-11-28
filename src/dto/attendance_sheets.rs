@@ -1,4 +1,3 @@
-use chrono::FixedOffset;
 use serde::{Serialize, Deserialize};
 use ts_rs::TS;
 use uuid::Uuid;
@@ -23,8 +22,7 @@ pub struct CreateAttendanceSheetModel
 {
     pub name: String,
     pub event_id: Uuid,
-    pub time_in: chrono::DateTime<FixedOffset>,
-    pub time_out: chrono::DateTime<FixedOffset>,
+    pub session_duration: i32,
     pub no_timeout_flag: bool
 }
 
@@ -34,8 +32,7 @@ pub struct UpdateAttendanceSheetModel
 {
     pub name: Option<String>,
     pub event_id: Option<Uuid>,
-    pub time_in: Option<chrono::DateTime<FixedOffset>>,
-    pub time_out: Option<chrono::DateTime<FixedOffset>>,
+    pub session_duration: Option<i32>,
     pub no_timeout_flag: Option<bool>
 }
 
@@ -56,19 +53,14 @@ impl UpdateAttendanceSheetModel {
         {
             model.event_id = Set(event_id);
         }
-        if let Some(time_in) = self.time_in
+        if let Some(session_duration) = self.session_duration
         {
-            model.time_in = Set(time_in);
-        }
-        if let Some(time_out) = self.time_out
-        {
-            model.time_out = Set(time_out);
+            model.session_duration = Set(session_duration);
         }
         if let Some(no_timeout_flag) = self.no_timeout_flag 
         {
             model.no_timeout_flag = Set(no_timeout_flag);
         }
-
         model
     }
 }

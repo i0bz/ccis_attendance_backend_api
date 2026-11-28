@@ -10,12 +10,15 @@ pub struct Model
     pub name: String,
     pub password_hash: String,
 
+    #[sea_orm(unique)]
     pub class_id: Uuid,
     #[sea_orm(belongs_to, from = "class_id", to = "id", on_delete = "Cascade")]
     pub class: BelongsTo<super::class_groups::Entity>,
 
     #[sea_orm(has_one)]
-    pub position: HasOne<super::org_positions::Entity>
+    pub position: HasOne<super::org_positions::Entity>,
+    #[sea_orm(has_many)]
+    pub logs: HasMany<super::attendance_logs::Entity>
 }
 
 

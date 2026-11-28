@@ -2,7 +2,7 @@ use serde::{Serialize, Deserialize};
 use ts_rs::TS;
 use uuid::Uuid;
 use sea_orm::Set;
-use crate::entities::class_groups::ActiveModel;
+use crate::entities::class_groups::{ActiveModel, ModelEx};
 
 
 #[derive(Debug,Clone, Serialize, TS)]
@@ -12,6 +12,7 @@ pub struct ClassDetailsModel
     pub id: Uuid,
     #[serde(flatten)]
     pub class_info: CreateClassModel,
+    pub student_count: usize
 }
 
 #[derive(Debug,Clone, Deserialize, Serialize, TS)]
@@ -30,6 +31,22 @@ pub struct UpdateClassModel
     pub department: Option<String>,
     pub year_level: Option<i16>,
     pub section: Option<String>
+}
+
+
+impl From<ModelEx> for ClassDetailsModel
+{
+    fn from(model: ModelEx) -> Self {
+        Self { 
+            id: model.id,
+            class_info: CreateClassModel { 
+                department: model.department,
+                year_level: model.year_level, 
+                section: model.section 
+            },
+            student_count: model.students.len()
+        }
+    }
 }
 
 impl UpdateClassModel

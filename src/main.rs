@@ -1,15 +1,19 @@
-use std::str::FromStr;
+use axum::{Json, Router, extract::State, routing::get};
+use sea_orm::{ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter};
 
-use axum::{Router, extract::State, routing::get};
-use sea_orm::{ActiveModelTrait, ActiveValue::{Set}, DatabaseConnection};
+use crate::dto::class_groups;
+
 mod db;
 mod entities;
-use rust_decimal::Decimal;
+mod dto;
+
+
+
 
 #[tokio::main]
 async fn main() {
     dotenvy::dotenv().ok();
-    let db_url = std::env::var("DB_URL").expect("DB_URL not set!");
+    let db_url = std::env::var("SESSION_DB_URL").expect("DB_URL not set!");
     let server_port = std::env::var("PORT").unwrap_or_else(|_| "8080".to_string());
     let server_address = format!("0.0.0.0:{}", server_port);
 
@@ -21,23 +25,17 @@ async fn main() {
                 .with_state(db_connection);
 
     let listener = tokio::net::TcpListener::bind(&server_address).await.unwrap();
-    println!("{}", &server_address);
+    println!("http://{}", &server_address);
 
     axum::serve(listener, app).await.unwrap();
 
 }
 
 
-async fn get_test(State(state): State<DatabaseConnection>) -> String
+async fn get_test(State(state): State<DatabaseConnection>) -> Json<Vec<dto::class_groups::ClassDetailsModel>>
 {
+    let classes = entities::class_groups::Entity::load().with(entities::students::Entity).all(&state).await.expect("".into());
+    let dtos: Vec<dto::class_groups::ClassDetailsModel> = classes.into_iter().map(Into::into).collect();
 
-    let test = entities::organizations::ActiveModel
-    {
-        name: Set("Honor Society".into()),
-        penalty_multiplier: Set(Decimal::from_str("2.0".into()).expect("Invalid decimal")),
-        ..Default::default()
-    };
-
-    let _ =  test.insert(&state).await.expect("lol");
-    "Test".to_string()
+    Json(dtos)
 }

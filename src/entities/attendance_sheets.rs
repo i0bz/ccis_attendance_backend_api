@@ -12,8 +12,7 @@ pub struct Model
     #[sea_orm(unique_key = "sheet")]
     pub event_id: Uuid,
 
-    pub time_in: DateTimeWithTimeZone,
-    pub time_out: DateTimeWithTimeZone,
+    pub session_duration: i32,
     pub no_timeout_flag: bool,
 
     #[sea_orm(belongs_to, from = "event_id", to = "id", on_delete = "Cascade")]
@@ -43,9 +42,10 @@ impl ActiveModelBehavior for ActiveModel
             }
         }
 
-        if let Set(time_in) = &self.time_in && let Set(time_out) = &self.time_out
+
+        if let Set(session_duration) = &self.session_duration 
         {
-            if time_in > time_out
+            if session_duration < &1_i32
             {
                 return Err(DbErr::Custom("Logic error, mismatched times".into()));
             }
