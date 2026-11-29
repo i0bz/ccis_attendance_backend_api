@@ -1,6 +1,6 @@
 use serde::{Serialize, Deserialize};
 use uuid::Uuid;
-use crate::entities::students::{ActiveModel, ModelEx};
+use crate::entities::students::{ActiveModel, ModelEx, Model};
 use super::class_groups::CreateClassModel;
 use ts_rs::TS;
 use sea_orm::Set;
@@ -23,7 +23,7 @@ pub struct CreateStudentModel
 {
     #[serde(flatten)]
     pub student_info: StudentSummaryModel,
-    pub password_hash: String,
+    pub password: String,
     pub class_id: Uuid
 }
 
@@ -79,12 +79,34 @@ pub struct PositionInfo
 }
 
 
+impl From<Model> for StudentSummaryModel {
+    fn from(model: Model) -> Self {
+        Self { 
+            id: model.id, 
+            name: model.name 
+        }
+    }
+}
+
+
 impl From<ModelEx> for StudentDetailsModel
 {
     fn from(model: ModelEx) -> Self {
         let class_model = model.class.as_ref();
-        let position_model = model.position.as_ref();
-        let org_model = model.position.as_ref().and_then(|pos| pos.organization.as_ref());
+
+        let pos = model.position.as_ref().map(|pos| {
+            let org_name = pos
+                .organization
+                .as_ref()
+                .map(|o| o.name.clone())
+                .unwrap_or_default();
+
+            PositionInfo {
+                org_name,
+                position_name: pos.name.clone(),
+            }
+        });
+
 
 
         Self { 
@@ -97,10 +119,7 @@ impl From<ModelEx> for StudentDetailsModel
                 year_level: class_model.as_ref().map(|c| c.year_level).unwrap_or_default(), 
                 section: class_model.as_ref().map(|c| c.section.clone()).unwrap_or_default()
             },
-            position: Some(PositionInfo {
-                org_name: org_model.as_ref().map(|o| o.name.clone()).unwrap_or_default(),
-                position_name: position_model.as_ref().map(|p| p.name.clone()).unwrap_or_default()
-            })
+            position: pos
         }
     }
 }

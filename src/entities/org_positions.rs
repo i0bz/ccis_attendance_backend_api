@@ -15,9 +15,9 @@ pub struct Model
     pub student_id: String,
     pub org_id: Uuid,
 
-    #[sea_orm(belongs_to, from = "student_id", to = "id")]
+    #[sea_orm(belongs_to, from = "student_id", to = "id", on_delete = "Cascade")]
     pub student: BelongsTo<super::students::Entity>,
-    #[sea_orm(belongs_to, from = "org_id", to = "id")]
+    #[sea_orm(belongs_to, from = "org_id", to = "id", on_delete = "Cascade")]
     pub organization: BelongsTo<super::organizations::Entity>
 }
 

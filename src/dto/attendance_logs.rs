@@ -1,4 +1,4 @@
-use crate::entities::attendance_logs::{ActiveModel, AttendanceMode};
+use crate::entities::attendance_logs::{ActiveModel, AttendanceMode, Model};
 use chrono::FixedOffset;
 use serde::{Serialize, Deserialize};
 use ts_rs::TS;
@@ -36,6 +36,24 @@ pub struct UpdateAttendanceLogModel
     pub student_id: Option<String>,
     pub mode: Option<AttendanceMode>
 }
+
+
+impl From<Model> for AttendanceLogDetailsModel
+{
+    fn from(model: Model) -> Self {
+        Self { id: model.id, 
+            log_info: CreateAttendanceLogModel { 
+                attendance_id: model.attendance_id, 
+                student_id: model.student_id, 
+                mode: model.mode, 
+                received_at: model.received_at, 
+                sent_at: model.sent_at 
+            } 
+        }
+    }
+}
+
+
 
 impl UpdateAttendanceLogModel {
     pub fn to_active_model(&self, id: Uuid) -> ActiveModel

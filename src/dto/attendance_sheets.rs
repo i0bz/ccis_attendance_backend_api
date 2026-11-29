@@ -36,6 +36,9 @@ pub struct UpdateAttendanceSheetModel
     pub no_timeout_flag: Option<bool>
 }
 
+
+
+
 impl UpdateAttendanceSheetModel {
     
     pub fn to_active_model(&self, id: Uuid) -> ActiveModel

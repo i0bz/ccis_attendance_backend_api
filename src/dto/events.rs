@@ -3,7 +3,7 @@ use serde::{Serialize, Deserialize};
 use ts_rs::TS;
 use uuid::Uuid;
 use rust_decimal::Decimal;
-use crate::entities::events::ActiveModel;
+use crate::entities::events::{ActiveModel, Model};
 
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "events.ts")]
@@ -31,6 +31,22 @@ pub struct UpdateEventModel
     #[ts(optional, type = "string | null")]
     pub penalty_per_hr: Option<Decimal>
 }
+
+
+impl From<Model> for EventDetailsModel
+{
+    fn from(model: Model) -> Self {
+        Self { 
+            id: model.id, 
+            event_info: CreateEventModel { 
+                name: model.name, 
+                penalty_per_hr: model.penalty_per_hr 
+            }
+        }
+    }
+}
+
+
 
 impl UpdateEventModel
 {
