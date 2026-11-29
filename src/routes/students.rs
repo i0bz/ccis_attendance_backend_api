@@ -2,7 +2,8 @@ use axum::{
     Json, Router, extract::{OriginalUri, Path, State}, http::StatusCode, routing::{get, post},
 };
 use bcrypt::{DEFAULT_COST, hash};
-use sea_orm::{EntityLoaderTrait, Set, TransactionTrait, entity::prelude::*};
+use sea_orm::{EntityLoaderTrait, Set, TransactionTrait, entity::prelude::*, IntoActiveModel};
+use tokio::task::JoinSet;
 use crate::dto::{self, CreateStudentModel, PostResponse, StudentDetailsModel, UpdateStudentModel};
 use crate::entities;
 use crate::routes::error::db_err;
@@ -11,8 +12,70 @@ pub fn student_routes() -> Router<DatabaseConnection>
 {
     Router::new()
     .route("/", get(list_students).post(create_student))
-    .route("/{id}", get(get_student).put(update_student))
+    .route("/{id}", get(get_student).put(update_student).delete(delete_student))
+    .route("/batch", post(batch_creation))
 }
+
+
+async fn batch_creation( State(state): State<DatabaseConnection>, Json(payload): Json<Vec<CreateStudentModel>>,) -> 
+    Result<StatusCode, (StatusCode, String)> 
+{
+    if payload.is_empty() 
+    {
+        return Ok(StatusCode::CREATED);
+    }
+    let mut set = JoinSet::new();
+
+    for item in payload {
+        set.spawn_blocking(move || {
+            let hashed_password = hash(item.password, DEFAULT_COST)
+                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+            Ok::<_, (StatusCode, String)>(entities::students::ActiveModel {
+                name: Set(item.student_info.name),
+                class_id: Set(item.class_id),
+                password_hash: Set(hashed_password),
+                ..Default::default()
+            })
+        });
+    }
+
+    let mut students = Vec::with_capacity(set.len());
+    while let Some(res) = set.join_next().await {
+        let active_model = res
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))??;
+        students.push(active_model);
+    }
+
+    entities::students::Entity::insert_many(students)
+        .exec(&state)
+        .await
+        .map_err(db_err)?;
+    Ok(StatusCode::CREATED)
+}
+
+
+async fn delete_student(State(state): State<DatabaseConnection>, Path(id): Path<String>) -> 
+    Result<StatusCode, (StatusCode, String)>
+{
+    let transaction = state.begin()
+        .await
+        .map_err(db_err)?;
+
+    if let Some(model) = entities::students::Entity::find_by_id(id)
+        .one(&transaction)
+        .await.map_err(db_err)?
+    {
+        let student = model.into_active_model();
+        student.delete(&transaction)
+            .await.map_err(db_err)?;
+    }
+    transaction.commit()
+        .await.map_err(db_err)?;
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
 
 
 async fn create_student(State(state): State<DatabaseConnection>, 

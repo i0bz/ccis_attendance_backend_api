@@ -2,7 +2,7 @@ use serde::{Serialize, Deserialize};
 use ts_rs::TS;
 use uuid::Uuid;
 use sea_orm::Set;
-use crate::entities::attendance_sheets::ActiveModel;
+use crate::entities::attendance_sheets::{ActiveModel, Model};
 
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -10,7 +10,6 @@ use crate::entities::attendance_sheets::ActiveModel;
 pub struct AttendanceSheetDetailModel
 {
     pub id: Uuid,
-    pub event_name: String,
     #[serde(flatten)]
     pub sheet_info: CreateAttendanceSheetModel
 }
@@ -36,7 +35,19 @@ pub struct UpdateAttendanceSheetModel
     pub no_timeout_flag: Option<bool>
 }
 
-
+impl From<Model> for AttendanceSheetDetailModel {
+    fn from(model: Model) -> Self {
+        Self { 
+            id: model.id,
+            sheet_info: CreateAttendanceSheetModel { 
+                name: model.name, 
+                event_id: model.event_id, 
+                session_duration: model.session_duration, 
+                no_timeout_flag: model.no_timeout_flag 
+            }
+        }
+    }
+}
 
 
 impl UpdateAttendanceSheetModel {

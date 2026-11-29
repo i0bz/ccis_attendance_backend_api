@@ -15,3 +15,5 @@ pub use attendance_logs::*;
 
 pub mod response_types;
 pub use response_types::*;
+
+pub mod organizations;

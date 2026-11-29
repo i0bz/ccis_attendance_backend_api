@@ -13,7 +13,7 @@ RUN mkdir src && echo "fn main() {}" > src/main.rs && cargo build --release && r
 
 COPY src ./src
 
-RUN touch src/main.rs && cargo build --release
+RUN touch src/main.rs && cargo build --release && strip /usr/src/app/target/release/ccis_attendance
 
 FROM gcr.io/distroless/cc-debian13
 

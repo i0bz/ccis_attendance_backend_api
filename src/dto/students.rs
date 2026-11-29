@@ -28,7 +28,7 @@ pub struct CreateStudentModel
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
-#[ts(export)]
+#[ts(export, export_to = "students.ts")]
 pub struct StudentSummaryModel
 {
     pub id: String,
