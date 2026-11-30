@@ -1,19 +1,29 @@
 use axum::{
-    Json, Router, extract::{OriginalUri, Path, State}, http::StatusCode, routing::{get, post},
+    Json, Router, extract::{OriginalUri, Path, State}, http::StatusCode, routing::{get, post, put}, middleware
 };
 use sea_orm::{IntoActiveModel, Set, TransactionTrait, entity::prelude::*};
 use crate::{dto, dto::*};
 use crate::entities;
 use super::error::db_err;
-
+use super::auth::*;
 
 
 pub fn attendance_routes() -> Router<DatabaseConnection>
 {
+    let admin_only = Router::new()
+        .route("/", post(create_sheet))
+        .route("/{id}", put(update_sheet).delete(delete_sheet))
+        .route_layer(middleware::from_fn(require_admin));
+
+    let normal_routes = Router::new()
+        .route("/", get(list_sheets))
+        .route("/{id}", get(get_sheet))
+        .route("/attend", post(attend))
+        .route_layer(middleware::from_fn(require_admin_or_self));
+
     Router::new()
-    .route("/", get(list_sheets).post(create_sheet))
-    .route("/{id}", get(get_sheet).put(update_sheet).delete(delete_sheet))
-    .route("/attend", post(attend))
+        .merge(admin_only)
+        .merge(normal_routes)
 }
 
 

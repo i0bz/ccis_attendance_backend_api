@@ -1,8 +1,13 @@
 use axum::{
-    Json, Router, extract::{OriginalUri, Path, State}, http::StatusCode, routing::{get, post},
+    Json, 
+    Router, 
+    extract::{OriginalUri, Path, State}, 
+    http::StatusCode, 
+    routing::{get, post, put},
+    middleware
 };
 use sea_orm::{IntoActiveModel, Set, TransactionTrait, entity::prelude::*};
-use crate::dto::{self, CreateClassModel, PostResponse, UpdateClassModel};
+use crate::{dto::{self, CreateClassModel, PostResponse, UpdateClassModel}, routes::auth::{require_admin, require_admin_or_self}};
 use crate::entities;
 use super::error::db_err;
 
@@ -10,10 +15,19 @@ use super::error::db_err;
 
 pub fn class_routes() -> Router<DatabaseConnection>
 {
+    let admin_only = Router::new()
+        .route("/", get(list_classes).post(create_class))
+        .route("/batch", post(batch_creation))
+        .route("/{id}", put(update_class).delete(delete_class))
+        .route_layer(middleware::from_fn(require_admin));
+
+    let normal_routes = Router::new()
+        .route("/{id}", get(get_class))
+        .route_layer(middleware::from_fn(require_admin_or_self));
+
     Router::new()
-    .route("/", get(list_classes).post(create_class))
-    .route("/{id}", get(get_class).put(update_class).delete(delete_class))
-    .route("/batch", post(batch_creation))
+        .merge(admin_only)
+        .merge(normal_routes)
 }
 
 async fn batch_creation(State(state): State<DatabaseConnection>, Json(payload): Json<Vec<CreateClassModel>>) ->

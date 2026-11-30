@@ -27,6 +27,15 @@ pub struct CreateStudentModel
     pub class_id: Uuid
 }
 
+#[derive(Debug, Clone, Deserialize, TS)]
+#[ts(export, export_to = "students.ts")]
+pub struct LoginModel
+{
+    pub id: String,
+    pub password: String,
+}
+
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "students.ts")]
 pub struct StudentSummaryModel

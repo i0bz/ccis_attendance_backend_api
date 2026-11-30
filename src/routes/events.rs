@@ -1,5 +1,5 @@
 use axum::{
-    Json, Router, extract::{OriginalUri, Path, State}, http::StatusCode, routing::{get, post},
+    Json, Router, extract::{OriginalUri, Path, State}, http::StatusCode, routing::{get},
 };
 use sea_orm::{IntoActiveModel, Set, TransactionTrait, entity::prelude::*};
 use crate::{dto, dto::*};

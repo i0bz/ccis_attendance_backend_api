@@ -1,5 +1,5 @@
 use axum::{
-    Json, Router, extract::{OriginalUri, Path, State}, http::StatusCode, routing::{get, post},
+    Json, Router, extract::{OriginalUri, Path, State}, http::StatusCode, routing::{get, post, put}, middleware
 };
 use bcrypt::{DEFAULT_COST, hash};
 use sea_orm::{EntityLoaderTrait, Set, TransactionTrait, entity::prelude::*, IntoActiveModel};
@@ -7,13 +7,23 @@ use tokio::task::JoinSet;
 use crate::dto::{self, CreateStudentModel, PostResponse, StudentDetailsModel, UpdateStudentModel};
 use crate::entities;
 use crate::routes::error::db_err;
+use super::auth::*;
 
 pub fn student_routes() -> Router<DatabaseConnection>
 {
+    let admin_only = Router::new()
+        .route("/", get(list_students).post(create_student))
+        .route("/batch", post(batch_creation))
+        .route("/{id}", put(update_student).delete(delete_student))
+        .route_layer(middleware::from_fn(require_admin));
+
+    let normal_routes = Router::new()
+        .route("/{id}", get(get_student))
+        .route_layer(middleware::from_fn(require_admin_or_self));
+
     Router::new()
-    .route("/", get(list_students).post(create_student))
-    .route("/{id}", get(get_student).put(update_student).delete(delete_student))
-    .route("/batch", post(batch_creation))
+        .merge(admin_only)
+        .merge(normal_routes)
 }
 
 

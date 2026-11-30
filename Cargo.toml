@@ -14,3 +14,5 @@ rust_decimal = "1.43.0"
 dotenvy = "0.15.7"
 ts-rs = { version = "12.0.1", features = ["uuid-impl", "chrono-impl"] }
 bcrypt = "0.19.3"
+tower-sessions = "0.15.0"
+tower-sessions-sqlx-store = { version = "0.16.0", features = ["postgres"] }
