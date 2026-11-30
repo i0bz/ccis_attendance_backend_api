@@ -55,7 +55,7 @@ pub struct UpdateStudentModel
 
 impl UpdateStudentModel
 {
-    pub fn to_active_model(&self, id: String) -> ActiveModel
+    pub fn to_active_model(&self, id: String, password_hash: Option<String>) -> ActiveModel
     {
         let mut model = ActiveModel {
             id: Set(id),
@@ -66,7 +66,7 @@ impl UpdateStudentModel
         {
             model.name = Set(name.clone());
         }
-        if let Some(password_hash) = &self.password_hash
+        if let Some(password_hash) = password_hash
         {
             model.password_hash = Set(password_hash.clone());
         }

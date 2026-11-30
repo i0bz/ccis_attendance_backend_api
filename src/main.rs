@@ -19,7 +19,7 @@ async fn main() {
     let session_layer = set_session_stores(db_connection.clone()).await;
 
     let app = Router::new()
-                .nest("/api/v1/", routes::api_routes())
+                .nest("/api/v1/", routes::api_routes(db_connection.clone()))
                 .with_state(db_connection)
                 .layer(session_layer);
 

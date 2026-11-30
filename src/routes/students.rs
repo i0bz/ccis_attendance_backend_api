@@ -2,7 +2,7 @@ use axum::{
     Json, Router, extract::{OriginalUri, Path, State}, http::StatusCode, routing::{get, post, put}, middleware
 };
 use bcrypt::{DEFAULT_COST, hash};
-use sea_orm::{EntityLoaderTrait, Set, TransactionTrait, entity::prelude::*, IntoActiveModel};
+use sea_orm::{EntityLoaderTrait, IntoActiveModel, Set, TransactionTrait, entity::prelude::*};
 use tokio::task::JoinSet;
 use crate::dto::{self, CreateStudentModel, PostResponse, StudentDetailsModel, UpdateStudentModel};
 use crate::entities;
@@ -42,6 +42,7 @@ async fn batch_creation( State(state): State<DatabaseConnection>, Json(payload):
                 .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
             Ok::<_, (StatusCode, String)>(entities::students::ActiveModel {
+                id: Set(item.student_info.id),
                 name: Set(item.student_info.name),
                 class_id: Set(item.class_id),
                 password_hash: Set(hashed_password),
@@ -115,8 +116,25 @@ async fn update_student(State(state): State<DatabaseConnection>,
     Result<StatusCode, (StatusCode, String)>
 {
     let transaction = state.begin().await.map_err(db_err)?;
+    let hashed_password = match payload.password_hash.as_ref() {
+        Some(password) => {
+            let password = password.to_owned();
 
-    let result = payload.to_active_model(id.clone()).update(&transaction).await;
+            let hashed = tokio::task::spawn_blocking(move || {
+                hash(password, DEFAULT_COST)
+            })
+            .await
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+            Some(hashed)
+        }
+        None => None,
+    };
+
+
+
+    let result = payload.to_active_model(id.clone(), hashed_password).update(&transaction).await;
 
     match result {
         Ok(_) => {
@@ -148,7 +166,7 @@ async fn list_students(State(state): State<DatabaseConnection>) ->
     Ok((StatusCode::OK, Json(dtos)))
 }
 
-async fn get_student(State(state): State<DatabaseConnection>, Path(id): Path<Uuid>) ->
+async fn get_student(State(state): State<DatabaseConnection>, Path(id): Path<String>) ->
     Result<(StatusCode, Json<StudentDetailsModel>), (StatusCode, String)>
 {
     let student = entities::students::Entity::load()

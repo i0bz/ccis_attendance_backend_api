@@ -17,7 +17,8 @@ pub enum AuthIdentity
     Student { id: String}
 }
 
-pub async fn resolve_identity(session: Session,
+pub async fn resolve_identity(State(state): State<DatabaseConnection>,
+                                session: Session,
                                 mut request: Request,
                                 next: Next 
                             ) ->
@@ -33,12 +34,6 @@ pub async fn resolve_identity(session: Session,
                 return Ok(next.run(request).await);
             }
         }
-    
-    let state: DatabaseConnection = request
-        .extensions()
-        .get::<DatabaseConnection>()
-        .cloned()
-        .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
 
     let student_id: String = session
         .get("student_id")
@@ -46,7 +41,7 @@ pub async fn resolve_identity(session: Session,
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::UNAUTHORIZED)?;
 
-        let student_exists = entities::students::Entity::find_by_id(&student_id)
+    let student_exists = entities::students::Entity::find_by_id(&student_id)
         .one(&state)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?

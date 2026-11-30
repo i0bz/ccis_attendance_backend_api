@@ -18,8 +18,7 @@ pub fn attendance_routes() -> Router<DatabaseConnection>
     let normal_routes = Router::new()
         .route("/", get(list_sheets))
         .route("/{id}", get(get_sheet))
-        .route("/attend", post(attend))
-        .route_layer(middleware::from_fn(require_admin_or_self));
+        .route("/attend", post(attend));
 
     Router::new()
         .merge(admin_only)
@@ -117,7 +116,7 @@ async fn create_sheet(State(state): State<DatabaseConnection>,
 
 async fn update_sheet(State(state): State<DatabaseConnection>,
                     Path(id): Path<Uuid>,
-                    Json(payload): Json<UpdateClassModel>) ->
+                    Json(payload): Json<UpdateAttendanceSheetModel>) ->
     Result<StatusCode, (StatusCode, String)>
 {
     let transaction = state.begin()

@@ -22,8 +22,7 @@ pub fn class_routes() -> Router<DatabaseConnection>
         .route_layer(middleware::from_fn(require_admin));
 
     let normal_routes = Router::new()
-        .route("/{id}", get(get_class))
-        .route_layer(middleware::from_fn(require_admin_or_self));
+        .route("/{id}", get(get_class));
 
     Router::new()
         .merge(admin_only)

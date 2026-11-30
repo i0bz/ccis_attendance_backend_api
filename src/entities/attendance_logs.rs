@@ -33,7 +33,7 @@ impl ActiveModelBehavior for ActiveModel
 {
     async fn before_save<C>(mut self, _: &C, insert_flag: bool) -> Result<Self, DbErr>
     {
-        if insert_flag 
+        if !insert_flag 
         {
             return Ok(self)
         } 
