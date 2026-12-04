@@ -1,7 +1,6 @@
 use chrono::{FixedOffset, Utc};
 use sea_orm::{Set, entity::prelude::{async_trait, *}};
-use serde::{Serialize, Deserialize};
-use ts_rs::TS;
+
 
 #[sea_orm::model]
 #[derive(Debug, Clone, PartialEq, Eq ,DeriveEntityModel)]
@@ -15,8 +14,6 @@ pub struct Model
     pub attendance_id: Uuid,
     #[sea_orm(unique_key = "log")]
     pub student_id: String,
-    #[sea_orm(unique_key = "log")]
-    pub mode: AttendanceMode,
 
     pub received_at: DateTimeWithTimeZone,
     pub sent_at: DateTimeWithTimeZone,
@@ -50,14 +47,4 @@ impl ActiveModelBehavior for ActiveModel
         
         Ok(self)
     }
-}
-
-
-#[derive(Debug, EnumIter, DeriveActiveEnum, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export, export_to = "attendance_logs.ts")]
-#[sea_orm(rs_type = "String", db_type = "String(StringLen::None)", rename_all = "snake_case")]
-#[serde(rename_all = "snake_case")]
-pub enum AttendanceMode {
-    TimeIn,
-    TimeOut
 }

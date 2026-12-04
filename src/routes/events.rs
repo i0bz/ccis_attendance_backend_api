@@ -1,11 +1,11 @@
 use axum::{
-    Json, Router, extract::{OriginalUri, Path, State}, http::StatusCode, routing::{get},
+    Json, Router, extract::{OriginalUri, Path, State}, http::StatusCode, middleware, routing::get,
 };
 use sea_orm::{IntoActiveModel, Set, TransactionTrait, entity::prelude::*};
 use crate::{dto, dto::*};
 use crate::entities;
 use super::error::db_err;
-
+use super::auth::*;
 
 
 pub fn event_routes() -> Router<DatabaseConnection>
@@ -13,6 +13,7 @@ pub fn event_routes() -> Router<DatabaseConnection>
     Router::new()
     .route("/", get(list_events).post(create_event))
     .route("/{id}", get(get_event).put(update_event).delete(delete_event))
+    .route_layer(middleware::from_fn(require_admin))
 }
 
 
@@ -59,7 +60,7 @@ async fn get_event(State(state): State<DatabaseConnection>, Path(id): Path<Uuid>
     let event = entities::events::Entity::find_by_id(id)
         .one(&state)
         .await.map_err(db_err)?
-        .ok_or((StatusCode::NOT_FOUND, "Class not found!".into()))?;
+        .ok_or((StatusCode::NOT_FOUND, "Event not found!".into()))?;
 
     Ok((StatusCode::OK, Json(event.into())))
 }
@@ -74,6 +75,7 @@ async fn create_event(State(state): State<DatabaseConnection>,
     let result = entities::events::ActiveModel 
     {
         name: Set(payload.name),
+        description: Set(payload.description),
         penalty_per_hr: Set(payload.penalty_per_hr),
         ..Default::default()
     }.insert(&state)
@@ -84,7 +86,7 @@ async fn create_event(State(state): State<DatabaseConnection>,
 
 async fn update_event(State(state): State<DatabaseConnection>,
                     Path(id): Path<Uuid>,
-                    Json(payload): Json<UpdateClassModel>) ->
+                    Json(payload): Json<UpdateEventModel>) ->
     Result<StatusCode, (StatusCode, String)>
 {
     let transaction = state.begin()
@@ -95,11 +97,11 @@ async fn update_event(State(state): State<DatabaseConnection>,
     match result {
         Ok(_) => {
             transaction.commit().await.map_err(db_err)?;
-            return Ok(StatusCode::OK)
+            Ok(StatusCode::OK)
         }
         Err(DbErr::RecordNotUpdated) => {
-            return Err((StatusCode::NOT_FOUND, format!("id:{} Not Found!", id)))
+            Err((StatusCode::NOT_FOUND, format!("id:{} Not Found!", id)))
         }
-        Err(error) => return Err(db_err(error))
+        Err(error) => Err(db_err(error))
     } 
 }

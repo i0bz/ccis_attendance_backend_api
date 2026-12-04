@@ -32,20 +32,16 @@ impl ActiveModelBehavior for ActiveModel
         }
 
         if let Set(name) = &self.name
-        {
-            if name.trim().is_empty()
+            && name.trim().is_empty()
             {
                 return Err(DbErr::Custom("Empty string!".into()));
             }
-        }
 
         if let Set(penalty_multiplier) = self.penalty_multiplier
-        {
-            if penalty_multiplier < Decimal::ZERO
+            && penalty_multiplier < Decimal::ZERO
             {
                 return Err(DbErr::Custom("Invalid positive value!".into()));
             }
-        }
 
         Ok(self)
     }

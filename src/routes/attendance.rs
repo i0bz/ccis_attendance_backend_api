@@ -1,5 +1,10 @@
 use axum::{
-    Json, Router, extract::{OriginalUri, Path, State}, http::StatusCode, routing::{get, post, put}, middleware
+    Json, 
+    Router, 
+    extract::{OriginalUri, Path, State}, 
+    http::StatusCode, routing::{get, post, put}, 
+    middleware,
+    Extension
 };
 use sea_orm::{IntoActiveModel, Set, TransactionTrait, entity::prelude::*};
 use crate::{dto, dto::*};
@@ -27,14 +32,20 @@ pub fn attendance_routes() -> Router<DatabaseConnection>
 
 
 async fn attend(State(state): State<DatabaseConnection>,
-                    Json(payload): Json<CreateAttendanceLogModel>) ->
+                Extension(identity): Extension<AuthIdentity>,
+                Json(mut payload): Json<CreateAttendanceLogModel>) ->
     Result<StatusCode, (StatusCode, String)>
-{
+{   
+    match identity {
+        AuthIdentity::Student { id } => { payload.student_id = id; }
+        AuthIdentity::Admin => {}
+    }
+
+
     entities::attendance_logs::ActiveModel 
     {
         student_id: Set(payload.student_id),
         attendance_id: Set(payload.attendance_id),
-        mode: Set(payload.mode),
         sent_at: Set(payload.sent_at),
         received_at: Set(payload.received_at),
         ..Default::default()
@@ -127,11 +138,11 @@ async fn update_sheet(State(state): State<DatabaseConnection>,
     match result {
         Ok(_) => {
             transaction.commit().await.map_err(db_err)?;
-            return Ok(StatusCode::OK)
+            Ok(StatusCode::OK)
         }
         Err(DbErr::RecordNotUpdated) => {
-            return Err((StatusCode::NOT_FOUND, format!("id:{} Not Found!", id)))
+            Err((StatusCode::NOT_FOUND, format!("id:{} Not Found!", id)))
         }
-        Err(error) => return Err(db_err(error))
+        Err(error) => Err(db_err(error))
     } 
 }

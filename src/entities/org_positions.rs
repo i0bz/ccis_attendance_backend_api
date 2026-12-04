@@ -33,20 +33,16 @@ impl ActiveModelBehavior for ActiveModel
         }
 
         if let Set(name) = &self.name
-        {
-            if name.trim().is_empty()
+            && name.trim().is_empty()
             {
                 return Err(DbErr::Custom("Empty string!".into()));
             }
-        }
         
         if let Set(student_id) = &self.student_id
-        {
-            if student_id.trim().is_empty()
+            && student_id.trim().is_empty()
             {
                 return Err(DbErr::Custom("Empty string!".into()));
             }
-        }
         
         Ok(self)
     }

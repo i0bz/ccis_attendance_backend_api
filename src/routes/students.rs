@@ -46,7 +46,6 @@ async fn batch_creation( State(state): State<DatabaseConnection>, Json(payload):
                 name: Set(item.student_info.name),
                 class_id: Set(item.class_id),
                 password_hash: Set(hashed_password),
-                ..Default::default()
             })
         });
     }
@@ -139,12 +138,12 @@ async fn update_student(State(state): State<DatabaseConnection>,
     match result {
         Ok(_) => {
             transaction.commit().await.map_err(db_err)?;
-            return Ok(StatusCode::OK)
+            Ok(StatusCode::OK)
         }
         Err(DbErr::RecordNotUpdated) => {
-            return Err((StatusCode::NOT_FOUND, format!("id:{} Not Found!", id)))
+            Err((StatusCode::NOT_FOUND, format!("id:{} Not Found!", id)))
         }
-        Err(error) => return Err(db_err(error))
+        Err(error) => Err(db_err(error))
     } 
 }
 

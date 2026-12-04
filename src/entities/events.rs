@@ -9,6 +9,7 @@ pub struct Model
     #[sea_orm(primary_key)]
     pub id: Uuid,
     pub name: String,
+    pub description: Option<String>,
     pub penalty_per_hr: Decimal,
 
     #[sea_orm(has_many)]
@@ -30,20 +31,16 @@ impl ActiveModelBehavior for ActiveModel
 
 
         if let Set(name) = &self.name
-        {
-            if name.trim().is_empty()
+            && name.trim().is_empty()
             {
                 return Err(DbErr::Custom("Empty string!".into()));
             }
-        }
 
         if let Set(penalty_per_hr) = self.penalty_per_hr
-        {
-            if penalty_per_hr < Decimal::ZERO
+            && penalty_per_hr < Decimal::ZERO
             {
                 return Err(DbErr::Custom("Invalid positive value!".into()));
             }
-        }
 
         Ok(self)
     }

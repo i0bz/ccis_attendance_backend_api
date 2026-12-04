@@ -26,13 +26,10 @@ pub async fn resolve_identity(State(state): State<DatabaseConnection>,
 {
     let secret = std::env::var("ADMIN_KEY").map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     if let Some(header) = request.headers().get("X-Admin-Key")
-        .and_then(|x| x.to_str().ok())
+        .and_then(|x| x.to_str().ok()) && header == secret
         {
-            if header == secret
-            {
-                request.extensions_mut().insert(AuthIdentity::Admin);
-                return Ok(next.run(request).await);
-            }
+            request.extensions_mut().insert(AuthIdentity::Admin);
+            return Ok(next.run(request).await);
         }
 
     let student_id: String = session

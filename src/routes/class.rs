@@ -7,7 +7,7 @@ use axum::{
     middleware
 };
 use sea_orm::{IntoActiveModel, Set, TransactionTrait, entity::prelude::*};
-use crate::{dto::{self, CreateClassModel, PostResponse, UpdateClassModel}, routes::auth::{require_admin, require_admin_or_self}};
+use crate::{dto::{self, CreateClassModel, PostResponse, UpdateClassModel}, routes::auth::require_admin};
 use crate::entities;
 use super::error::db_err;
 
@@ -134,11 +134,11 @@ async fn update_class(State(state): State<DatabaseConnection>,
     match result {
         Ok(_) => {
             transaction.commit().await.map_err(db_err)?;
-            return Ok(StatusCode::OK)
+            Ok(StatusCode::OK)
         }
         Err(DbErr::RecordNotUpdated) => {
-            return Err((StatusCode::NOT_FOUND, format!("id:{} Not Found!", id)))
+            Err((StatusCode::NOT_FOUND, format!("id:{} Not Found!", id)))
         }
-        Err(error) => return Err(db_err(error))
+        Err(error) => Err(db_err(error))
     } 
 }

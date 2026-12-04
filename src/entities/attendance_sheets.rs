@@ -35,21 +35,17 @@ impl ActiveModelBehavior for ActiveModel
         }
 
         if let Set(name) = &self.name
-        {
-            if name.trim().is_empty()
+            && name.trim().is_empty()
             {
                 return Err(DbErr::Custom("Empty string!".into()));
             }
-        }
 
 
-        if let Set(session_duration) = &self.session_duration 
-        {
-            if session_duration < &1_i32
+        if let Set(session_duration) = &self.session_duration
+            && session_duration < &1_i32
             {
                 return Err(DbErr::Custom("Logic error, mismatched times".into()));
             }
-        }
 
         Ok(self)
     }

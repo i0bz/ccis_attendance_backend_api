@@ -10,6 +10,7 @@ use crate::entities::events::{ActiveModel, Model};
 pub struct CreateEventModel
 {
     pub name: String,
+    pub description: Option<String>,
     #[ts(type = "string")]
     pub penalty_per_hr: Decimal
 }
@@ -28,6 +29,7 @@ pub struct EventDetailsModel
 pub struct UpdateEventModel
 {
     pub name: Option<String>,
+    pub description: Option<Option<String>>,
     #[ts(optional, type = "string | null")]
     pub penalty_per_hr: Option<Decimal>
 }
@@ -39,7 +41,8 @@ impl From<Model> for EventDetailsModel
         Self { 
             id: model.id, 
             event_info: CreateEventModel { 
-                name: model.name, 
+                name: model.name,
+                description: model.description,
                 penalty_per_hr: model.penalty_per_hr 
             }
         }
@@ -60,6 +63,10 @@ impl UpdateEventModel
         if let Some(name) = &self.name
         {
             model.name = Set(name.clone());
+        }
+        if let Some(description) = &self.description
+        {
+            model.description = Set(description.clone());
         }
         if let Some(penalty_per_hr) = self.penalty_per_hr
         {

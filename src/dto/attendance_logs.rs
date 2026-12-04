@@ -1,4 +1,4 @@
-use crate::entities::attendance_logs::{ActiveModel, AttendanceMode, Model};
+use crate::entities::attendance_logs::{ActiveModel, Model};
 use chrono::FixedOffset;
 use serde::{Serialize, Deserialize};
 use ts_rs::TS;
@@ -23,7 +23,6 @@ pub struct CreateAttendanceLogModel
 {
     pub attendance_id: Uuid,
     pub student_id: String,
-    pub mode: AttendanceMode,
     pub received_at: chrono::DateTime<FixedOffset>,
     pub sent_at: chrono::DateTime<FixedOffset>,
 }
@@ -34,7 +33,6 @@ pub struct UpdateAttendanceLogModel
 {
     pub attendance_id: Option<Uuid>,
     pub student_id: Option<String>,
-    pub mode: Option<AttendanceMode>
 }
 
 
@@ -45,7 +43,6 @@ impl From<Model> for AttendanceLogDetailsModel
             log_info: CreateAttendanceLogModel { 
                 attendance_id: model.attendance_id, 
                 student_id: model.student_id, 
-                mode: model.mode, 
                 received_at: model.received_at, 
                 sent_at: model.sent_at 
             } 
@@ -71,10 +68,6 @@ impl UpdateAttendanceLogModel {
         if let Some(student_id) = &self.student_id
         {
             model.student_id = Set(student_id.clone());
-        }
-        if let Some(mode) = self.mode
-        {
-            model.mode = Set(mode);
         }
         model
     }

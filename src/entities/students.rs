@@ -1,3 +1,4 @@
+
 use sea_orm::{Set, entity::prelude::*};
 
 #[sea_orm::model]
@@ -28,28 +29,19 @@ impl ActiveModelBehavior for ActiveModel
     async fn before_save<C>(mut self, _: &C , _: bool) -> Result<Self, DbErr> 
         where C: ConnectionTrait
     {
-        if let Set(id) = &self.id 
+        if let Set(id) = &self.id && id.trim().is_empty() 
         {
-            if id.trim().is_empty()
-            {
-                return Err(DbErr::Custom("Empty string!".into()));
-            }
+            return Err(DbErr::Custom("Empty string!".into()));
         }
         
-        if let Set(name) = &self.name 
+        if let Set(name) = &self.name && name.trim().is_empty()
         {
-            if name.trim().is_empty()
-            {
-                return Err(DbErr::Custom("Empty string!".into()));
-            }
+            return Err(DbErr::Custom("Empty string!".into()));
         }
 
-        if let Set(name) = &self.name 
+        if let Set(password_hash) = &self.password_hash && password_hash.trim().is_empty() 
         {
-            if name.trim().is_empty()
-            {
-                return Err(DbErr::Custom("Empty string!".into()));
-            }
+            return Err(DbErr::Custom("Empty string!".into()));
         }
         Ok(self)
     }

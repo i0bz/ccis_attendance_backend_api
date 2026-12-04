@@ -28,29 +28,23 @@ impl ActiveModelBehavior for ActiveModel
             self.id = Set(Uuid::now_v7());
         }
 
-        if let Set(department) = &self.department 
-        {
-            if department.trim().is_empty()
+        if let Set(department) = &self.department
+            && department.trim().is_empty()
             {
                 return Err(DbErr::Custom("Empty string!".into()));
             }
-        }
         
-        if let Set(section) = &self.section 
-        {
-            if section.trim().is_empty()
+        if let Set(section) = &self.section
+            && section.trim().is_empty()
             {
                 return Err(DbErr::Custom("Empty string!".into()));
             }
-        }
 
         if let Set(year_level) = &self.year_level
-        {
-            if year_level.is_negative()
+            && year_level.is_negative()
             {
                 return Err(DbErr::Custom("Invalid positive int value!".into()));
             }
-        }
 
         Ok(self)
     }
