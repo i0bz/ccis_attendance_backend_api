@@ -1,18 +1,22 @@
 use axum::{Router, middleware, routing::post};
 use sea_orm::DatabaseConnection;
 
-use crate::routes::{attendance::attendance_routes, auth::{login, resolve_identity}, class::class_routes, events::event_routes, students::student_routes};
+use crate::routes::{
+    attendance::attendance_routes,
+    auth::{login, resolve_identity},
+    class::class_routes,
+    events::event_routes,
+    students::student_routes,
+};
 
-mod class;
-mod students;
-mod error;
-mod events;
 mod attendance;
 mod auth;
+mod class;
+mod error;
+mod events;
+mod students;
 
-
-pub fn api_routes(db: DatabaseConnection) -> Router<DatabaseConnection>
-{
+pub fn api_routes(db: DatabaseConnection) -> Router<DatabaseConnection> {
     let protected_routes = Router::new()
         .nest("/class", class_routes())
         .nest("/students", student_routes())

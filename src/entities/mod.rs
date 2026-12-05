@@ -1,7 +1,9 @@
-pub mod students;
+pub mod attendance_logs;
+pub mod attendance_sheets;
 pub mod class_groups;
 pub mod events;
-pub mod attendance_sheets;
-pub mod attendance_logs;
-pub mod organizations;
 pub mod org_positions;
+pub mod organizations;
+pub mod required_classgroups;
+pub mod required_organizations;
+pub mod students;

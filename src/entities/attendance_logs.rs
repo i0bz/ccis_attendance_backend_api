@@ -1,15 +1,16 @@
 use chrono::{FixedOffset, Utc};
-use sea_orm::{Set, entity::prelude::{async_trait, *}};
-
+use sea_orm::{
+    Set,
+    entity::prelude::{async_trait, *},
+};
 
 #[sea_orm::model]
-#[derive(Debug, Clone, PartialEq, Eq ,DeriveEntityModel)]
+#[derive(Debug, Clone, PartialEq, Eq, DeriveEntityModel)]
 #[sea_orm(table_name = "attendance_logs")]
-pub struct Model
-{  
+pub struct Model {
     #[sea_orm(primary_key)]
     pub id: Uuid,
-    
+
     #[sea_orm(unique_key = "log")]
     pub attendance_id: Uuid,
     #[sea_orm(unique_key = "log")]
@@ -18,33 +19,27 @@ pub struct Model
     pub received_at: DateTimeWithTimeZone,
     pub sent_at: DateTimeWithTimeZone,
 
-
     #[sea_orm(belongs_to, from = "attendance_id", to = "id", on_delete = "Cascade")]
     pub sheet: BelongsTo<super::attendance_sheets::Entity>,
     #[sea_orm(belongs_to, from = "student_id", to = "id", on_delete = "Cascade")]
-    pub student: BelongsTo<super::students::Entity>
+    pub student: BelongsTo<super::students::Entity>,
 }
 
 #[async_trait::async_trait]
-impl ActiveModelBehavior for ActiveModel 
-{
-    async fn before_save<C>(mut self, _: &C, insert_flag: bool) -> Result<Self, DbErr>
-    {
-        if !insert_flag 
-        {
-            return Ok(self)
-        } 
+impl ActiveModelBehavior for ActiveModel {
+    async fn before_save<C>(mut self, _: &C, insert_flag: bool) -> Result<Self, DbErr> {
+        if !insert_flag {
+            return Ok(self);
+        }
 
-        if self.id.is_not_set()
-        {
+        if self.id.is_not_set() {
             self.id = Set(Uuid::now_v7());
         }
 
-        if self.sent_at.is_not_set()
-        {
+        if self.sent_at.is_not_set() {
             self.sent_at = Set(Utc::now().with_timezone(&FixedOffset::east_opt(8 * 3600).unwrap()));
         }
-        
+
         Ok(self)
     }
 }

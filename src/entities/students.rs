@@ -1,11 +1,9 @@
-
 use sea_orm::{Set, entity::prelude::*};
 
 #[sea_orm::model]
 #[derive(Debug, Clone, Eq, PartialEq, DeriveEntityModel)]
 #[sea_orm(table_name = "students")]
-pub struct Model
-{
+pub struct Model {
     #[sea_orm(primary_key)]
     pub id: String,
     pub name: String,
@@ -19,27 +17,29 @@ pub struct Model
     #[sea_orm(has_one)]
     pub position: HasOne<super::org_positions::Entity>,
     #[sea_orm(has_many)]
-    pub logs: HasMany<super::attendance_logs::Entity>
+    pub logs: HasMany<super::attendance_logs::Entity>,
 }
 
-
 #[async_trait::async_trait]
-impl ActiveModelBehavior for ActiveModel 
-{
-    async fn before_save<C>(mut self, _: &C , _: bool) -> Result<Self, DbErr> 
-        where C: ConnectionTrait
+impl ActiveModelBehavior for ActiveModel {
+    async fn before_save<C>(mut self, _: &C, _: bool) -> Result<Self, DbErr>
+    where
+        C: ConnectionTrait,
     {
-        if let Set(id) = &self.id && id.trim().is_empty() 
-        {
-            return Err(DbErr::Custom("Empty string!".into()));
-        }
-        
-        if let Set(name) = &self.name && name.trim().is_empty()
+        if let Set(id) = &self.id
+            && id.trim().is_empty()
         {
             return Err(DbErr::Custom("Empty string!".into()));
         }
 
-        if let Set(password_hash) = &self.password_hash && password_hash.trim().is_empty() 
+        if let Set(name) = &self.name
+            && name.trim().is_empty()
+        {
+            return Err(DbErr::Custom("Empty string!".into()));
+        }
+
+        if let Set(password_hash) = &self.password_hash
+            && password_hash.trim().is_empty()
         {
             return Err(DbErr::Custom("Empty string!".into()));
         }
