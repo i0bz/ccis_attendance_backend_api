@@ -70,6 +70,7 @@ impl UpdateStudentModel {
 #[derive(Debug, Clone, TS, Serialize)]
 #[ts(export, export_to = "students.ts")]
 pub struct PositionInfo {
+    pub position_id: Uuid,
     pub org_name: String,
     pub position_name: String,
 }
@@ -96,6 +97,7 @@ impl From<ModelEx> for StudentDetailsModel {
 
             PositionInfo {
                 org_name,
+                position_id: pos.id,
                 position_name: pos.name.clone(),
             }
         });

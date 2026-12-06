@@ -6,6 +6,8 @@ use crate::routes::{
     auth::{login, resolve_identity},
     class::class_routes,
     events::event_routes,
+    org_positions::org_position_routes,
+    organizations::organization_routes,
     students::student_routes,
 };
 
@@ -14,6 +16,8 @@ mod auth;
 mod class;
 mod error;
 mod events;
+mod org_positions;
+mod organizations;
 mod students;
 
 pub fn api_routes(db: DatabaseConnection) -> Router<DatabaseConnection> {
@@ -21,6 +25,8 @@ pub fn api_routes(db: DatabaseConnection) -> Router<DatabaseConnection> {
         .nest("/class", class_routes())
         .nest("/students", student_routes())
         .nest("/events", event_routes())
+        .nest("/organizations", organization_routes())
+        .nest("/positions", org_position_routes())
         .nest("/attendance", attendance_routes())
         .route_layer(middleware::from_fn_with_state(db, resolve_identity));
 

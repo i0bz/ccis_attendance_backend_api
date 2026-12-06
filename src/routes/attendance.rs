@@ -20,6 +20,7 @@ pub fn attendance_routes() -> Router<DatabaseConnection> {
     let normal_routes = Router::new()
         .route("/", get(list_sheets))
         .route("/{id}", get(get_sheet))
+        .route("/{id}/present", get(list_present_students))
         .route("/attend", post(attend));
 
     Router::new().merge(admin_only).merge(normal_routes)
@@ -295,4 +296,37 @@ where
     }
 
     Ok(())
+}
+
+async fn list_present_students(
+    State(state): State<DatabaseConnection>,
+    Path(id): Path<Uuid>,
+) -> Result<(StatusCode, Json<Vec<dto::StudentSummaryModel>>), (StatusCode, String)> {
+    entities::attendance_sheets::Entity::find_by_id(id)
+        .one(&state)
+        .await
+        .map_err(db_err)?
+        .ok_or((StatusCode::NOT_FOUND, "Attendance sheet not found!".into()))?;
+
+    let logs = entities::attendance_logs::Entity::find()
+        .filter(entities::attendance_logs::Column::AttendanceId.eq(id))
+        .all(&state)
+        .await
+        .map_err(db_err)?;
+
+    let student_ids: Vec<String> = logs.into_iter().map(|log| log.student_id).collect();
+
+    let students = if student_ids.is_empty() {
+        Vec::new()
+    } else {
+        entities::students::Entity::find()
+            .filter(entities::students::Column::Id.is_in(student_ids))
+            .all(&state)
+            .await
+            .map_err(db_err)?
+    };
+
+    let dtos: Vec<dto::StudentSummaryModel> = students.into_iter().map(Into::into).collect();
+
+    Ok((StatusCode::OK, Json(dtos)))
 }

@@ -16,9 +16,11 @@ pub struct Model {
 
     #[sea_orm(belongs_to, from = "event_id", to = "id", on_delete = "Cascade")]
     pub event: BelongsTo<super::events::Entity>,
-
     #[sea_orm(has_many)]
     pub logs: HasMany<super::attendance_logs::Entity>,
+    #[sea_orm(has_many, via = "attendance_logs")]
+    pub students: HasMany<super::students::Entity>,
+
     #[sea_orm(has_many)]
     pub required_classgroups: HasMany<super::required_classgroups::Entity>,
     #[sea_orm(has_many)]

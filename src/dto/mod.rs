@@ -17,3 +17,7 @@ pub mod response_types;
 pub use response_types::*;
 
 pub mod organizations;
+pub use organizations::*;
+
+pub mod org_positions;
+pub use org_positions::*;
