@@ -1,6 +1,7 @@
-use axum::Router;
+use axum::{Router, http::StatusCode, routing::get};
+use sea_orm::DatabaseConnection;
+use crate::db::*;
 
-use crate::db::set_session_stores;
 mod db;
 mod dto;
 mod entities;
@@ -17,10 +18,18 @@ async fn main() {
     let db_connection = db::connect_to_db(&db_url).await.unwrap();
     let session_layer = set_session_stores(db_connection.clone()).await;
 
-    let app = Router::new()
+    let application_routes = Router::new()
         .nest("/api/v1/", routes::api_routes(db_connection.clone()))
-        .with_state(db_connection)
         .layer(session_layer);
+
+    let health_routes = Router::new()
+        .route("/health", get(health_check))
+        .route("/health/db", get(db_check));
+
+    let app = Router::new()
+        .merge(application_routes)
+        .merge(health_routes)
+            .with_state(db_connection);
 
     let listener = tokio::net::TcpListener::bind(&server_address)
         .await
@@ -29,3 +38,11 @@ async fn main() {
 
     axum::serve(listener, app).await.unwrap();
 }
+
+
+async fn health_check() -> StatusCode
+{
+    StatusCode::OK
+}
+
+
