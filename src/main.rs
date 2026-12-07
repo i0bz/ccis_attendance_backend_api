@@ -1,6 +1,6 @@
+use crate::db::*;
 use axum::{Router, http::StatusCode, routing::get};
 use sea_orm::DatabaseConnection;
-use crate::db::*;
 
 mod db;
 mod dto;
@@ -29,7 +29,7 @@ async fn main() {
     let app = Router::new()
         .merge(application_routes)
         .merge(health_routes)
-            .with_state(db_connection);
+        .with_state(db_connection);
 
     let listener = tokio::net::TcpListener::bind(&server_address)
         .await
@@ -39,10 +39,6 @@ async fn main() {
     axum::serve(listener, app).await.unwrap();
 }
 
-
-async fn health_check() -> StatusCode
-{
+async fn health_check() -> StatusCode {
     StatusCode::OK
 }
-
-

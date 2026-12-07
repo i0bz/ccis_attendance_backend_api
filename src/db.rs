@@ -1,7 +1,7 @@
 use axum::{extract::State, http::StatusCode};
 use sea_orm::{ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbErr};
 use std::time::Duration;
-use tokio::time::{interval, timeout, MissedTickBehavior};
+use tokio::time::{MissedTickBehavior, interval, timeout};
 use tower_sessions::{Expiry, SessionManagerLayer, cookie};
 use tower_sessions_sqlx_store::PostgresStore;
 
@@ -21,23 +21,25 @@ pub async fn connect_to_db(db_url: &str) -> Result<DatabaseConnection, DbErr> {
         .sync(&db)
         .await?;
 
-    let auto_ping = std::env::var("AUTO_PING").unwrap_or_default().to_lowercase();
+    let auto_ping = std::env::var("AUTO_PING")
+        .unwrap_or_default()
+        .to_lowercase();
 
-
-    if auto_ping == "yes".to_string() || auto_ping == "on".to_string() || auto_ping == "true".to_string() {
+    if auto_ping == "yes" || auto_ping == "on" || auto_ping == "true" {
         let ping_db_connection = db.clone();
         tokio::spawn(async move {
             let mut timer = interval(Duration::from_hours(6));
             timer.set_missed_tick_behavior(MissedTickBehavior::Skip);
-            
+
             timer.tick().await;
 
             loop {
                 timer.tick().await;
-                match timeout(Duration::from_secs(5), ping_db_connection.execute_unprepared("SELECT 1 FROM students LIMIT 1")).await {
-                    Ok(_) => {}
-                    Err(_) => {}
-                }
+                let _ = timeout(
+                    Duration::from_secs(5),
+                    ping_db_connection.execute_unprepared("SELECT 1 FROM students LIMIT 1"),
+                )
+                .await;
             }
         });
     }
@@ -57,10 +59,9 @@ pub async fn set_session_stores(db: DatabaseConnection) -> SessionManagerLayer<P
         .with_expiry(Expiry::OnInactivity(cookie::time::Duration::days(3)))
 }
 
-pub async fn db_check(State(state): State<DatabaseConnection>) -> StatusCode
-{
+pub async fn db_check(State(state): State<DatabaseConnection>) -> StatusCode {
     match timeout(Duration::from_secs(5), state.ping()).await {
         Ok(Ok(_)) => StatusCode::OK,
-        Ok(Err(_)) | Err(_)=> StatusCode::SERVICE_UNAVAILABLE
+        Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE,
     }
 }
