@@ -1,16 +1,19 @@
 use super::auth::*;
-use crate::dto::{self, CreateStudentModel, PostResponse, StudentDetailsModel, UpdateStudentModel};
+use crate::dto::*;
 use crate::entities;
 use crate::routes::error::db_err;
 use axum::{
     Json, Router,
-    extract::{OriginalUri, Path, State},
+    extract::{OriginalUri, Path, Query, State},
     http::StatusCode,
     middleware,
     routing::{get, post, put},
 };
 use bcrypt::{DEFAULT_COST, hash};
-use sea_orm::{EntityLoaderTrait, IntoActiveModel, Set, TransactionTrait, entity::prelude::*};
+use sea_orm::{
+    EntityLoaderTrait, IntoActiveModel, QueryOrder, QuerySelect, Set, TransactionTrait,
+    entity::prelude::*,
+};
 use tokio::task::JoinSet;
 
 pub fn student_routes() -> Router<DatabaseConnection> {
@@ -87,7 +90,7 @@ async fn create_student(
     State(state): State<DatabaseConnection>,
     OriginalUri(uri): OriginalUri,
     Json(payload): Json<CreateStudentModel>,
-) -> Result<(StatusCode, Json<dto::PostResponse>), (StatusCode, String)> {
+) -> Result<(StatusCode, Json<PostResponse>), (StatusCode, String)> {
     let hashed_password = tokio::task::spawn_blocking(move || hash(payload.password, DEFAULT_COST))
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
@@ -150,15 +153,43 @@ async fn update_student(
 
 async fn list_students(
     State(state): State<DatabaseConnection>,
-) -> Result<(StatusCode, Json<Vec<dto::StudentSummaryModel>>), (StatusCode, String)> {
-    let students = entities::students::Entity::find()
+    Query(query): Query<PaginationQuery>,
+) -> Result<(StatusCode, Json<PaginatedResponse<StudentSummaryModel>>), (StatusCode, String)> {
+    let page = query.page();
+    let page_size = query.page_size();
+    let mut select = entities::students::Entity::find();
+
+    if let Some(name) = query.name.as_deref().filter(|name| !name.trim().is_empty()) {
+        select = select.filter(entities::students::Column::Name.contains(name.trim().to_owned()));
+    }
+    if let Some(id) = query.id.as_deref().filter(|id| !id.trim().is_empty()) {
+        select = select.filter(entities::students::Column::Id.eq(id.trim().to_owned()));
+    }
+
+    let total_items = select.clone().count(&state).await.map_err(db_err)?;
+    let students = select
+        .order_by_asc(entities::students::Column::Id)
+        .offset(query.offset())
+        .limit(u64::from(page_size))
         .all(&state)
         .await
         .map_err(db_err)?;
 
-    let dtos: Vec<dto::StudentSummaryModel> = students.into_iter().map(Into::into).collect();
+    let dtos: Vec<StudentSummaryModel> = students.into_iter().map(Into::into).collect();
+    let total_pages = total_items
+        .div_ceil(u64::from(page_size))
+        .min(u64::from(u32::MAX)) as u32;
 
-    Ok((StatusCode::OK, Json(dtos)))
+    Ok((
+        StatusCode::OK,
+        Json(PaginatedResponse {
+            items: dtos,
+            total_items,
+            page,
+            page_size,
+            total_pages,
+        }),
+    ))
 }
 
 async fn get_student(

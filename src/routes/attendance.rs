@@ -1,15 +1,17 @@
 use super::auth::*;
 use super::error::db_err;
 use crate::entities;
-use crate::{dto, dto::*};
+use crate::dto::*;
 use axum::{
     Extension, Json, Router,
-    extract::{OriginalUri, Path, State},
+    extract::{OriginalUri, Path, Query, State},
     http::StatusCode,
     middleware,
     routing::{get, post, put},
 };
-use sea_orm::{IntoActiveModel, Set, TransactionTrait, entity::prelude::*};
+use sea_orm::{
+    IntoActiveModel, QueryOrder, QuerySelect, Set, TransactionTrait, entity::prelude::*,
+};
 
 pub fn attendance_routes() -> Router<DatabaseConnection> {
     let admin_only = Router::new()
@@ -92,23 +94,71 @@ async fn attend(
 
 async fn list_sheets(
     State(state): State<DatabaseConnection>,
-) -> Result<(StatusCode, Json<Vec<dto::AttendanceSheetDetailModel>>), (StatusCode, String)> {
-    let sheets = entities::attendance_sheets::Entity::find()
+    Query(query): Query<PaginationQuery>,
+) -> Result<
+    (
+        StatusCode,
+        Json<PaginatedResponse<AttendanceSheetDetailModel>>,
+    ),
+    (StatusCode, String),
+> {
+    let page = query.page();
+    let page_size = query.page_size();
+    let id = query
+        .id
+        .as_deref()
+        .filter(|id| !id.trim().is_empty())
+        .map(Uuid::parse_str)
+        .transpose()
+        .map_err(|_| {
+            (
+                StatusCode::BAD_REQUEST,
+                "Invalid attendance sheet id".to_string(),
+            )
+        })?;
+    let mut select = entities::attendance_sheets::Entity::find();
+
+    if let Some(name) = query.name.as_deref().filter(|name| !name.trim().is_empty()) {
+        select = select
+            .filter(entities::attendance_sheets::Column::Name.contains(name.trim().to_owned()));
+    }
+    if let Some(id) = id {
+        select = select.filter(entities::attendance_sheets::Column::Id.eq(id));
+    }
+
+    let total_items = select.clone().count(&state).await.map_err(db_err)?;
+    let sheets = select
+        .order_by_asc(entities::attendance_sheets::Column::Id)
+        .offset(query.offset())
+        .limit(u64::from(page_size))
         .all(&state)
         .await
         .map_err(db_err)?;
 
-    let mut dtos = Vec::with_capacity(sheets.len());
+    let mut items = Vec::with_capacity(sheets.len());
     for sheet in sheets {
         let requirements = if sheet.requires_all {
             AttendanceRequirements::All
         } else {
             load_requirements(&state, sheet.id).await?
         };
-        dtos.push(AttendanceSheetDetailModel::from_model(sheet, requirements));
+        items.push(AttendanceSheetDetailModel::from_model(sheet, requirements));
     }
 
-    Ok((StatusCode::OK, Json(dtos)))
+    let total_pages = total_items
+        .div_ceil(u64::from(page_size))
+        .min(u64::from(u32::MAX)) as u32;
+
+    Ok((
+        StatusCode::OK,
+        Json(PaginatedResponse {
+            items,
+            total_items,
+            page,
+            page_size,
+            total_pages,
+        }),
+    ))
 }
 
 async fn delete_sheet(
@@ -301,7 +351,7 @@ where
 async fn list_present_students(
     State(state): State<DatabaseConnection>,
     Path(id): Path<Uuid>,
-) -> Result<(StatusCode, Json<Vec<dto::StudentSummaryModel>>), (StatusCode, String)> {
+) -> Result<(StatusCode, Json<Vec<StudentSummaryModel>>), (StatusCode, String)> {
     entities::attendance_sheets::Entity::find_by_id(id)
         .one(&state)
         .await
@@ -326,7 +376,7 @@ async fn list_present_students(
             .map_err(db_err)?
     };
 
-    let dtos: Vec<dto::StudentSummaryModel> = students.into_iter().map(Into::into).collect();
+    let dtos: Vec<StudentSummaryModel> = students.into_iter().map(Into::into).collect();
 
     Ok((StatusCode::OK, Json(dtos)))
 }
