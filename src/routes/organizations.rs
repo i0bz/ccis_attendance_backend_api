@@ -1,5 +1,5 @@
 use super::auth::require_admin;
-use super::error::db_err;
+use super::error::ErrorResponse;
 use crate::entities;
 use crate::{dto, dto::*};
 use axum::{
@@ -28,7 +28,7 @@ pub fn organization_routes() -> Router<DatabaseConnection> {
 async fn batch_creation(
     State(state): State<DatabaseConnection>,
     Json(payload): Json<Vec<CreateOrgModel>>,
-) -> Result<StatusCode, (StatusCode, String)> {
+) -> Result<StatusCode, ErrorResponse> {
     if payload.is_empty() {
         return Ok(StatusCode::CREATED);
     }
@@ -44,19 +44,15 @@ async fn batch_creation(
 
     entities::organizations::Entity::insert_many(organizations)
         .exec(&state)
-        .await
-        .map_err(db_err)?;
+        .await?;
 
     Ok(StatusCode::CREATED)
 }
 
 async fn list_organizations(
     State(state): State<DatabaseConnection>,
-) -> Result<(StatusCode, Json<Vec<dto::OrgDetailsModel>>), (StatusCode, String)> {
-    let organizations = entities::organizations::Entity::find()
-        .all(&state)
-        .await
-        .map_err(db_err)?;
+) -> Result<(StatusCode, Json<Vec<dto::OrgDetailsModel>>), ErrorResponse> {
+    let organizations = entities::organizations::Entity::find().all(&state).await?;
 
     let dtos: Vec<dto::OrgDetailsModel> = organizations.into_iter().map(Into::into).collect();
 
@@ -66,18 +62,17 @@ async fn list_organizations(
 async fn delete_organization(
     State(state): State<DatabaseConnection>,
     Path(id): Path<Uuid>,
-) -> Result<StatusCode, (StatusCode, String)> {
-    let transaction = state.begin().await.map_err(db_err)?;
+) -> Result<StatusCode, ErrorResponse> {
+    let transaction = state.begin().await?;
 
     if let Some(model) = entities::organizations::Entity::find_by_id(id)
         .one(&transaction)
-        .await
-        .map_err(db_err)?
+        .await?
     {
         let organization = model.into_active_model();
-        organization.delete(&transaction).await.map_err(db_err)?;
+        organization.delete(&transaction).await?;
     }
-    transaction.commit().await.map_err(db_err)?;
+    transaction.commit().await?;
 
     Ok(StatusCode::NO_CONTENT)
 }
@@ -85,12 +80,11 @@ async fn delete_organization(
 async fn get_organization(
     State(state): State<DatabaseConnection>,
     Path(id): Path<Uuid>,
-) -> Result<(StatusCode, Json<dto::OrgDetailsModel>), (StatusCode, String)> {
+) -> Result<(StatusCode, Json<dto::OrgDetailsModel>), ErrorResponse> {
     let organization = entities::organizations::Entity::find_by_id(id)
         .one(&state)
-        .await
-        .map_err(db_err)?
-        .ok_or((StatusCode::NOT_FOUND, "Organization not found!".into()))?;
+        .await?
+        .ok_or_else(|| ErrorResponse::NotFound("Organization not found!".into()))?;
 
     Ok((StatusCode::OK, Json(organization.into())))
 }
@@ -99,15 +93,14 @@ async fn create_organization(
     State(state): State<DatabaseConnection>,
     OriginalUri(uri): OriginalUri,
     Json(payload): Json<CreateOrgModel>,
-) -> Result<(StatusCode, Json<PostResponse>), (StatusCode, String)> {
+) -> Result<(StatusCode, Json<PostResponse>), ErrorResponse> {
     let result = entities::organizations::ActiveModel {
         name: Set(payload.name),
         penalty_multiplier: Set(payload.penalty_multiplier),
         ..Default::default()
     }
     .insert(&state)
-    .await
-    .map_err(db_err)?;
+    .await?;
 
     Ok((
         StatusCode::CREATED,

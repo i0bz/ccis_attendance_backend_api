@@ -1,7 +1,7 @@
 use super::auth::*;
-use super::error::db_err;
-use crate::entities;
+use super::error::ErrorResponse;
 use crate::dto::*;
+use crate::entities;
 use axum::{
     Json, Router,
     extract::{OriginalUri, Path, Query, State},
@@ -26,7 +26,7 @@ pub fn event_routes() -> Router<DatabaseConnection> {
 async fn list_events(
     State(state): State<DatabaseConnection>,
     Query(query): Query<PaginationQuery>,
-) -> Result<(StatusCode, Json<PaginatedResponse<EventDetailsModel>>), (StatusCode, String)> {
+) -> Result<(StatusCode, Json<PaginatedResponse<EventDetailsModel>>), ErrorResponse> {
     let page = query.page();
     let page_size = query.page_size();
     let id = query
@@ -35,7 +35,7 @@ async fn list_events(
         .filter(|id| !id.trim().is_empty())
         .map(Uuid::parse_str)
         .transpose()
-        .map_err(|_| (StatusCode::BAD_REQUEST, "Invalid event id".to_string()))?;
+        .map_err(|_| ErrorResponse::BadReq("Invalid event id".to_string()))?;
     let mut select = entities::events::Entity::find();
 
     if let Some(name) = query.name.as_deref().filter(|name| !name.trim().is_empty()) {
@@ -45,14 +45,13 @@ async fn list_events(
         select = select.filter(entities::events::Column::Id.eq(id));
     }
 
-    let total_items = select.clone().count(&state).await.map_err(db_err)?;
+    let total_items = select.clone().count(&state).await?;
     let events = select
         .order_by_asc(entities::events::Column::Id)
         .offset(query.offset())
         .limit(u64::from(page_size))
         .all(&state)
-        .await
-        .map_err(db_err)?;
+        .await?;
 
     let items = events.into_iter().map(Into::into).collect();
     let total_pages = total_items
@@ -74,18 +73,17 @@ async fn list_events(
 async fn delete_event(
     State(state): State<DatabaseConnection>,
     Path(id): Path<Uuid>,
-) -> Result<StatusCode, (StatusCode, String)> {
-    let transaction = state.begin().await.map_err(db_err)?;
+) -> Result<StatusCode, ErrorResponse> {
+    let transaction = state.begin().await?;
 
     if let Some(model) = entities::events::Entity::find_by_id(id)
         .one(&transaction)
-        .await
-        .map_err(db_err)?
+        .await?
     {
         let event = model.into_active_model();
-        event.delete(&transaction).await.map_err(db_err)?;
+        event.delete(&transaction).await?;
     }
-    transaction.commit().await.map_err(db_err)?;
+    transaction.commit().await?;
 
     Ok(StatusCode::NO_CONTENT)
 }
@@ -93,12 +91,11 @@ async fn delete_event(
 async fn get_event(
     State(state): State<DatabaseConnection>,
     Path(id): Path<Uuid>,
-) -> Result<(StatusCode, Json<EventDetailsModel>), (StatusCode, String)> {
+) -> Result<(StatusCode, Json<EventDetailsModel>), ErrorResponse> {
     let event = entities::events::Entity::find_by_id(id)
         .one(&state)
-        .await
-        .map_err(db_err)?
-        .ok_or((StatusCode::NOT_FOUND, "Event not found!".into()))?;
+        .await?
+        .ok_or_else(|| ErrorResponse::NotFound("Event not found!".into()))?;
 
     Ok((StatusCode::OK, Json(event.into())))
 }
@@ -107,7 +104,7 @@ async fn create_event(
     State(state): State<DatabaseConnection>,
     OriginalUri(uri): OriginalUri,
     Json(payload): Json<CreateEventModel>,
-) -> Result<(StatusCode, Json<PostResponse>), (StatusCode, String)> {
+) -> Result<(StatusCode, Json<PostResponse>), ErrorResponse> {
     let result = entities::events::ActiveModel {
         name: Set(payload.name),
         description: Set(payload.description),
@@ -115,8 +112,7 @@ async fn create_event(
         ..Default::default()
     }
     .insert(&state)
-    .await
-    .map_err(db_err)?;
+    .await?;
 
     Ok((
         StatusCode::CREATED,
@@ -130,19 +126,17 @@ async fn update_event(
     State(state): State<DatabaseConnection>,
     Path(id): Path<Uuid>,
     Json(payload): Json<UpdateEventModel>,
-) -> Result<StatusCode, (StatusCode, String)> {
-    let transaction = state.begin().await.map_err(db_err)?;
+) -> Result<StatusCode, ErrorResponse> {
+    let transaction = state.begin().await?;
 
     let result = payload.to_active_model(id).update(&transaction).await;
 
     match result {
         Ok(_) => {
-            transaction.commit().await.map_err(db_err)?;
+            transaction.commit().await?;
             Ok(StatusCode::OK)
         }
-        Err(DbErr::RecordNotUpdated) => {
-            Err((StatusCode::NOT_FOUND, format!("id:{} Not Found!", id)))
-        }
-        Err(error) => Err(db_err(error)),
+        Err(DbErr::RecordNotUpdated) => Err(ErrorResponse::NotFound(format!("id:{id} Not Found!"))),
+        Err(error) => Err(error.into()),
     }
 }

@@ -1,7 +1,7 @@
 use super::auth::*;
 use crate::dto::*;
 use crate::entities;
-use crate::routes::error::db_err;
+use crate::routes::error::ErrorResponse;
 use axum::{
     Json, Router,
     extract::{OriginalUri, Path, Query, State},
@@ -33,7 +33,7 @@ pub fn student_routes() -> Router<DatabaseConnection> {
 async fn batch_creation(
     State(state): State<DatabaseConnection>,
     Json(payload): Json<Vec<CreateStudentModel>>,
-) -> Result<StatusCode, (StatusCode, String)> {
+) -> Result<StatusCode, ErrorResponse> {
     if payload.is_empty() {
         return Ok(StatusCode::CREATED);
     }
@@ -41,10 +41,10 @@ async fn batch_creation(
 
     for item in payload {
         set.spawn_blocking(move || {
-            let hashed_password = hash(item.password, DEFAULT_COST)
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+            let hashed_password =
+                hash(item.password, DEFAULT_COST).map_err(|_| ErrorResponse::InternalError)?;
 
-            Ok::<_, (StatusCode, String)>(entities::students::ActiveModel {
+            Ok::<_, ErrorResponse>(entities::students::ActiveModel {
                 id: Set(item.student_info.id),
                 name: Set(item.student_info.name),
                 class_id: Set(item.class_id),
@@ -55,33 +55,30 @@ async fn batch_creation(
 
     let mut students = Vec::with_capacity(set.len());
     while let Some(res) = set.join_next().await {
-        let active_model =
-            res.map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))??;
+        let active_model = res.map_err(|_| ErrorResponse::InternalError)??;
         students.push(active_model);
     }
 
     entities::students::Entity::insert_many(students)
         .exec(&state)
-        .await
-        .map_err(db_err)?;
+        .await?;
     Ok(StatusCode::CREATED)
 }
 
 async fn delete_student(
     State(state): State<DatabaseConnection>,
     Path(id): Path<String>,
-) -> Result<StatusCode, (StatusCode, String)> {
-    let transaction = state.begin().await.map_err(db_err)?;
+) -> Result<StatusCode, ErrorResponse> {
+    let transaction = state.begin().await?;
 
     if let Some(model) = entities::students::Entity::find_by_id(id)
         .one(&transaction)
-        .await
-        .map_err(db_err)?
+        .await?
     {
         let student = model.into_active_model();
-        student.delete(&transaction).await.map_err(db_err)?;
+        student.delete(&transaction).await?;
     }
-    transaction.commit().await.map_err(db_err)?;
+    transaction.commit().await?;
 
     Ok(StatusCode::NO_CONTENT)
 }
@@ -90,11 +87,11 @@ async fn create_student(
     State(state): State<DatabaseConnection>,
     OriginalUri(uri): OriginalUri,
     Json(payload): Json<CreateStudentModel>,
-) -> Result<(StatusCode, Json<PostResponse>), (StatusCode, String)> {
+) -> Result<(StatusCode, Json<PostResponse>), ErrorResponse> {
     let hashed_password = tokio::task::spawn_blocking(move || hash(payload.password, DEFAULT_COST))
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        .map_err(|_| ErrorResponse::InternalError)?
+        .map_err(|_| ErrorResponse::InternalError)?;
 
     let model = entities::students::ActiveModel {
         id: Set(payload.student_info.id),
@@ -103,8 +100,7 @@ async fn create_student(
         class_id: Set(payload.class_id),
     }
     .insert(&state)
-    .await
-    .map_err(db_err)?;
+    .await?;
 
     Ok((
         StatusCode::OK,
@@ -118,16 +114,16 @@ async fn update_student(
     State(state): State<DatabaseConnection>,
     Path(id): Path<String>,
     Json(payload): Json<UpdateStudentModel>,
-) -> Result<StatusCode, (StatusCode, String)> {
-    let transaction = state.begin().await.map_err(db_err)?;
+) -> Result<StatusCode, ErrorResponse> {
+    let transaction = state.begin().await?;
     let hashed_password = match payload.password_hash.as_ref() {
         Some(password) => {
             let password = password.to_owned();
 
             let hashed = tokio::task::spawn_blocking(move || hash(password, DEFAULT_COST))
                 .await
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+                .map_err(|_| ErrorResponse::InternalError)?
+                .map_err(|_| ErrorResponse::InternalError)?;
 
             Some(hashed)
         }
@@ -141,20 +137,18 @@ async fn update_student(
 
     match result {
         Ok(_) => {
-            transaction.commit().await.map_err(db_err)?;
+            transaction.commit().await?;
             Ok(StatusCode::OK)
         }
-        Err(DbErr::RecordNotUpdated) => {
-            Err((StatusCode::NOT_FOUND, format!("id:{} Not Found!", id)))
-        }
-        Err(error) => Err(db_err(error)),
+        Err(DbErr::RecordNotUpdated) => Err(ErrorResponse::NotFound(format!("id:{id} Not Found!"))),
+        Err(error) => Err(error.into()),
     }
 }
 
 async fn list_students(
     State(state): State<DatabaseConnection>,
     Query(query): Query<PaginationQuery>,
-) -> Result<(StatusCode, Json<PaginatedResponse<StudentSummaryModel>>), (StatusCode, String)> {
+) -> Result<(StatusCode, Json<PaginatedResponse<StudentSummaryModel>>), ErrorResponse> {
     let page = query.page();
     let page_size = query.page_size();
     let mut select = entities::students::Entity::find();
@@ -166,14 +160,13 @@ async fn list_students(
         select = select.filter(entities::students::Column::Id.eq(id.trim().to_owned()));
     }
 
-    let total_items = select.clone().count(&state).await.map_err(db_err)?;
+    let total_items = select.clone().count(&state).await?;
     let students = select
         .order_by_asc(entities::students::Column::Id)
         .offset(query.offset())
         .limit(u64::from(page_size))
         .all(&state)
-        .await
-        .map_err(db_err)?;
+        .await?;
 
     let dtos: Vec<StudentSummaryModel> = students.into_iter().map(Into::into).collect();
     let total_pages = total_items
@@ -195,7 +188,7 @@ async fn list_students(
 async fn get_student(
     State(state): State<DatabaseConnection>,
     Path(id): Path<String>,
-) -> Result<(StatusCode, Json<StudentDetailsModel>), (StatusCode, String)> {
+) -> Result<(StatusCode, Json<StudentDetailsModel>), ErrorResponse> {
     let student = entities::students::Entity::load()
         .with(entities::class_groups::Entity)
         .with((
@@ -204,9 +197,8 @@ async fn get_student(
         ))
         .filter_by_id(id)
         .one(&state)
-        .await
-        .map_err(db_err)?
-        .ok_or((StatusCode::NOT_FOUND, "Student not found!".to_string()))?;
+        .await?
+        .ok_or_else(|| ErrorResponse::NotFound("Student not found!".to_string()))?;
 
     Ok((StatusCode::OK, Json(student.into())))
 }

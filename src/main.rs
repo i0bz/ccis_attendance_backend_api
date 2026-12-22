@@ -1,6 +1,5 @@
 use crate::db::*;
 use axum::{Router, http::StatusCode, routing::get};
-use sea_orm::DatabaseConnection;
 
 mod db;
 mod dto;
@@ -13,7 +12,7 @@ async fn main() {
     std::env::var("ADMIN_KEY").expect("ADMIN_KEY not set!");
     let db_url = std::env::var("DB_URL").expect("DB_URL not set!");
     let server_port = std::env::var("PORT").unwrap_or_else(|_| "8080".to_string());
-    let server_address = format!("0.0.0.0:{}", server_port);
+    let server_address = format!("0.0.0.0:{server_port}");
 
     let db_connection = db::connect_to_db(&db_url).await.unwrap();
     let session_layer = set_session_stores(db_connection.clone()).await;
@@ -34,7 +33,7 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(&server_address)
         .await
         .unwrap();
-    println!("http://{}", &server_address);
+    println!("http://{server_address}");
 
     axum::serve(listener, app).await.unwrap();
 }

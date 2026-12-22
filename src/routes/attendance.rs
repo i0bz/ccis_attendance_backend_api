@@ -1,7 +1,7 @@
 use super::auth::*;
-use super::error::db_err;
-use crate::entities;
+use super::error::ErrorResponse;
 use crate::dto::*;
+use crate::entities;
 use axum::{
     Extension, Json, Router,
     extract::{OriginalUri, Path, Query, State},
@@ -32,12 +32,11 @@ async fn attend(
     State(state): State<DatabaseConnection>,
     Extension(identity): Extension<AuthIdentity>,
     Json(mut payload): Json<CreateAttendanceLogModel>,
-) -> Result<StatusCode, (StatusCode, String)> {
+) -> Result<StatusCode, ErrorResponse> {
     let sheet = entities::attendance_sheets::Entity::find_by_id(payload.attendance_id)
         .one(&state)
-        .await
-        .map_err(db_err)?
-        .ok_or((StatusCode::NOT_FOUND, "Attendance sheet not found!".into()))?;
+        .await?
+        .ok_or_else(|| ErrorResponse::NotFound("Attendance sheet not found!".into()))?;
 
     match identity {
         AuthIdentity::Student { id } => {
@@ -46,9 +45,8 @@ async fn attend(
             if !sheet.requires_all {
                 let student = entities::students::Entity::find_by_id(&id)
                     .one(&state)
-                    .await
-                    .map_err(db_err)?
-                    .ok_or((StatusCode::NOT_FOUND, "Student not found!".into()))?;
+                    .await?
+                    .ok_or_else(|| ErrorResponse::NotFound("Student not found!".into()))?;
 
                 let requirements = load_requirements(&state, sheet.id).await?;
                 if let AttendanceRequirements::Specific {
@@ -60,17 +58,13 @@ async fn attend(
                     let positions = entities::org_positions::Entity::find()
                         .filter(entities::org_positions::Column::StudentId.eq(&id))
                         .all(&state)
-                        .await
-                        .map_err(db_err)?;
+                        .await?;
                     let organization_allowed = positions
                         .iter()
                         .any(|position| organizations.contains(&position.org_id));
 
                     if !class_allowed && !organization_allowed {
-                        return Err((
-                            StatusCode::FORBIDDEN,
-                            "Student is not required for this attendance sheet!".into(),
-                        ));
+                        return Err(ErrorResponse::Forbidden);
                     }
                 }
             }
@@ -86,8 +80,7 @@ async fn attend(
         ..Default::default()
     }
     .insert(&state)
-    .await
-    .map_err(db_err)?;
+    .await?;
 
     Ok(StatusCode::CREATED)
 }
@@ -100,7 +93,7 @@ async fn list_sheets(
         StatusCode,
         Json<PaginatedResponse<AttendanceSheetDetailModel>>,
     ),
-    (StatusCode, String),
+    ErrorResponse,
 > {
     let page = query.page();
     let page_size = query.page_size();
@@ -110,12 +103,7 @@ async fn list_sheets(
         .filter(|id| !id.trim().is_empty())
         .map(Uuid::parse_str)
         .transpose()
-        .map_err(|_| {
-            (
-                StatusCode::BAD_REQUEST,
-                "Invalid attendance sheet id".to_string(),
-            )
-        })?;
+        .map_err(|_| ErrorResponse::BadReq("Invalid attendance sheet id".to_string()))?;
     let mut select = entities::attendance_sheets::Entity::find();
 
     if let Some(name) = query.name.as_deref().filter(|name| !name.trim().is_empty()) {
@@ -126,14 +114,13 @@ async fn list_sheets(
         select = select.filter(entities::attendance_sheets::Column::Id.eq(id));
     }
 
-    let total_items = select.clone().count(&state).await.map_err(db_err)?;
+    let total_items = select.clone().count(&state).await?;
     let sheets = select
         .order_by_asc(entities::attendance_sheets::Column::Id)
         .offset(query.offset())
         .limit(u64::from(page_size))
         .all(&state)
-        .await
-        .map_err(db_err)?;
+        .await?;
 
     let mut items = Vec::with_capacity(sheets.len());
     for sheet in sheets {
@@ -164,18 +151,17 @@ async fn list_sheets(
 async fn delete_sheet(
     State(state): State<DatabaseConnection>,
     Path(id): Path<Uuid>,
-) -> Result<StatusCode, (StatusCode, String)> {
-    let transaction = state.begin().await.map_err(db_err)?;
+) -> Result<StatusCode, ErrorResponse> {
+    let transaction = state.begin().await?;
 
     if let Some(model) = entities::attendance_sheets::Entity::find_by_id(id)
         .one(&transaction)
-        .await
-        .map_err(db_err)?
+        .await?
     {
         let event = model.into_active_model();
-        event.delete(&transaction).await.map_err(db_err)?;
+        event.delete(&transaction).await?;
     }
-    transaction.commit().await.map_err(db_err)?;
+    transaction.commit().await?;
 
     Ok(StatusCode::NO_CONTENT)
 }
@@ -183,12 +169,11 @@ async fn delete_sheet(
 async fn get_sheet(
     State(state): State<DatabaseConnection>,
     Path(id): Path<Uuid>,
-) -> Result<(StatusCode, Json<AttendanceSheetDetailModel>), (StatusCode, String)> {
+) -> Result<(StatusCode, Json<AttendanceSheetDetailModel>), ErrorResponse> {
     let sheet = entities::attendance_sheets::Entity::find_by_id(id)
         .one(&state)
-        .await
-        .map_err(db_err)?
-        .ok_or((StatusCode::NOT_FOUND, "Attendance sheet not found!".into()))?;
+        .await?
+        .ok_or_else(|| ErrorResponse::NotFound("Attendance sheet not found!".into()))?;
 
     let requirements = if sheet.requires_all {
         AttendanceRequirements::All
@@ -206,8 +191,8 @@ async fn create_sheet(
     State(state): State<DatabaseConnection>,
     OriginalUri(uri): OriginalUri,
     Json(payload): Json<CreateAttendanceSheetModel>,
-) -> Result<(StatusCode, Json<PostResponse>), (StatusCode, String)> {
-    let transaction = state.begin().await.map_err(db_err)?;
+) -> Result<(StatusCode, Json<PostResponse>), ErrorResponse> {
+    let transaction = state.begin().await?;
 
     let requires_all = payload.requirements.requires_all();
     let requirements = payload.requirements.clone();
@@ -219,11 +204,10 @@ async fn create_sheet(
         ..Default::default()
     }
     .insert(&transaction)
-    .await
-    .map_err(db_err)?;
+    .await?;
 
     replace_requirements(&transaction, result.id, &requirements).await?;
-    transaction.commit().await.map_err(db_err)?;
+    transaction.commit().await?;
 
     Ok((
         StatusCode::CREATED,
@@ -237,8 +221,8 @@ async fn update_sheet(
     State(state): State<DatabaseConnection>,
     Path(id): Path<Uuid>,
     Json(payload): Json<UpdateAttendanceSheetModel>,
-) -> Result<StatusCode, (StatusCode, String)> {
-    let transaction = state.begin().await.map_err(db_err)?;
+) -> Result<StatusCode, ErrorResponse> {
+    let transaction = state.begin().await?;
 
     let result = payload.to_active_model(id).update(&transaction).await;
 
@@ -247,34 +231,30 @@ async fn update_sheet(
             if let Some(requirements) = &payload.requirements {
                 replace_requirements(&transaction, id, requirements).await?;
             }
-            transaction.commit().await.map_err(db_err)?;
+            transaction.commit().await?;
             Ok(StatusCode::OK)
         }
-        Err(DbErr::RecordNotUpdated) => {
-            Err((StatusCode::NOT_FOUND, format!("id:{} Not Found!", id)))
-        }
-        Err(error) => Err(db_err(error)),
+        Err(DbErr::RecordNotUpdated) => Err(ErrorResponse::NotFound(format!("id:{id} Not Found!"))),
+        Err(error) => Err(error.into()),
     }
 }
 
 async fn load_requirements<C>(
     db: &C,
     sheet_id: Uuid,
-) -> Result<AttendanceRequirements, (StatusCode, String)>
+) -> Result<AttendanceRequirements, ErrorResponse>
 where
     C: ConnectionTrait,
 {
     let classgroups = entities::required_classgroups::Entity::find()
         .filter(entities::required_classgroups::Column::AttendanceSheetId.eq(sheet_id))
         .all(db)
-        .await
-        .map_err(db_err)?;
+        .await?;
 
     let organizations = entities::required_organizations::Entity::find()
         .filter(entities::required_organizations::Column::AttendanceSheetId.eq(sheet_id))
         .all(db)
-        .await
-        .map_err(db_err)?;
+        .await?;
 
     Ok(AttendanceRequirements::Specific {
         class_groups: classgroups
@@ -292,20 +272,18 @@ async fn replace_requirements<C>(
     db: &C,
     sheet_id: Uuid,
     requirements: &AttendanceRequirements,
-) -> Result<(), (StatusCode, String)>
+) -> Result<(), ErrorResponse>
 where
     C: ConnectionTrait,
 {
     entities::required_classgroups::Entity::delete_many()
         .filter(entities::required_classgroups::Column::AttendanceSheetId.eq(sheet_id))
         .exec(db)
-        .await
-        .map_err(db_err)?;
+        .await?;
     entities::required_organizations::Entity::delete_many()
         .filter(entities::required_organizations::Column::AttendanceSheetId.eq(sheet_id))
         .exec(db)
-        .await
-        .map_err(db_err)?;
+        .await?;
 
     if let AttendanceRequirements::Specific {
         class_groups,
@@ -324,8 +302,7 @@ where
         if !classgroup_rows.is_empty() {
             entities::required_classgroups::Entity::insert_many(classgroup_rows)
                 .exec(db)
-                .await
-                .map_err(db_err)?;
+                .await?;
         }
 
         let organization_rows: Vec<_> = organizations
@@ -340,8 +317,7 @@ where
         if !organization_rows.is_empty() {
             entities::required_organizations::Entity::insert_many(organization_rows)
                 .exec(db)
-                .await
-                .map_err(db_err)?;
+                .await?;
         }
     }
 
@@ -351,18 +327,16 @@ where
 async fn list_present_students(
     State(state): State<DatabaseConnection>,
     Path(id): Path<Uuid>,
-) -> Result<(StatusCode, Json<Vec<StudentSummaryModel>>), (StatusCode, String)> {
+) -> Result<(StatusCode, Json<Vec<StudentSummaryModel>>), ErrorResponse> {
     entities::attendance_sheets::Entity::find_by_id(id)
         .one(&state)
-        .await
-        .map_err(db_err)?
-        .ok_or((StatusCode::NOT_FOUND, "Attendance sheet not found!".into()))?;
+        .await?
+        .ok_or_else(|| ErrorResponse::NotFound("Attendance sheet not found!".into()))?;
 
     let logs = entities::attendance_logs::Entity::find()
         .filter(entities::attendance_logs::Column::AttendanceId.eq(id))
         .all(&state)
-        .await
-        .map_err(db_err)?;
+        .await?;
 
     let student_ids: Vec<String> = logs.into_iter().map(|log| log.student_id).collect();
 
@@ -372,8 +346,7 @@ async fn list_present_students(
         entities::students::Entity::find()
             .filter(entities::students::Column::Id.is_in(student_ids))
             .all(&state)
-            .await
-            .map_err(db_err)?
+            .await?
     };
 
     let dtos: Vec<StudentSummaryModel> = students.into_iter().map(Into::into).collect();
