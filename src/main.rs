@@ -1,5 +1,7 @@
 use crate::db::*;
-use axum::{Router, http::StatusCode, routing::get};
+use axum::{Router, http::{HeaderName, HeaderValue, Method, StatusCode, header}, routing::get};
+use tower_http::cors::{AllowOrigin, CorsLayer};
+
 
 mod db;
 mod dto;
@@ -8,6 +10,24 @@ mod routes;
 
 #[tokio::main]
 async fn main() {
+    let cors_layer = CorsLayer::new()
+        .allow_origin(AllowOrigin::list([
+            HeaderValue::from_static("http://tauri.localhost"),
+            HeaderValue::from_static("http://localhost:1420") //development origin, ikkatem ukwa after
+        ]))
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::DELETE,
+            Method::PUT
+        ])
+        .allow_headers([
+            header::CONTENT_TYPE,
+            header::ACCEPT,
+            HeaderName::from_static("x-admin-key")
+        ])
+        .allow_credentials(true);
+
     dotenvy::dotenv().ok();
     std::env::var("ADMIN_KEY").expect("ADMIN_KEY not set!");
     let db_url = std::env::var("DB_URL").expect("DB_URL not set!");
@@ -28,7 +48,8 @@ async fn main() {
     let app = Router::new()
         .merge(application_routes)
         .merge(health_routes)
-        .with_state(db_connection);
+        .with_state(db_connection)
+        .layer(cors_layer);
 
     let listener = tokio::net::TcpListener::bind(&server_address)
         .await
